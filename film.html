@@ -1,0 +1,1213 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>50%暴击，为什么第一刀只有30%？</title>
+<style>
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #05080F; }
+  body { display: grid; place-items: center; }
+  canvas { display: block; width: min(100vw, 56.25vh); height: auto; }
+</style>
+</head>
+<body>
+<canvas id="poster" width="1080" height="1920" aria-label="概率笔记 02，50%暴击，为什么第一刀只有30%？"></canvas>
+<!-- file:// 预览使用精简副本。check-film.cjs 校验它与波形 JSON 一致。 -->
+<script type="application/json" id="offline-beats">{"duration":90,"bpm":112.8,"beat_len":0.5319,"phase":0.46,"beats":[[0,0.46,true],[1,0.9919,false],[2,1.5238,false],[3,2.0557,false],[4,2.5876,true],[5,3.1195,false],[6,3.6514,false],[7,4.1833,false],[8,4.7152,true],[9,5.2471,false],[10,5.779,false],[11,6.3109,false],[12,6.8428,true],[13,7.3747,false],[14,7.9066,false],[15,8.4385,false],[16,8.9704,true],[17,9.5023,false],[18,10.0342,false],[19,10.5661,false],[20,11.098,true],[21,11.6299,false],[22,12.1618,false],[23,12.6937,false],[24,13.2256,true],[25,13.7575,false],[26,14.2894,false],[27,14.8213,false],[28,15.3532,true],[29,15.8851,false],[30,16.417,false],[31,16.9489,false],[32,17.4808,true],[33,18.0127,false],[34,18.5446,false],[35,19.0765,false],[36,19.6084,true],[37,20.1403,false],[38,20.6722,false],[39,21.2041,false],[40,21.736,true],[41,22.2679,false],[42,22.7998,false],[43,23.3317,false],[44,23.8636,true],[45,24.3955,false],[46,24.9274,false],[47,25.4593,false],[48,25.9912,true],[49,26.5231,false],[50,27.055,false],[51,27.5869,false],[52,28.1188,true],[53,28.6507,false],[54,29.1826,false],[55,29.7145,false],[56,30.2464,true],[57,30.7783,false],[58,31.3102,false],[59,31.8421,false],[60,32.374,true],[61,32.9059,false],[62,33.4378,false],[63,33.9697,false],[64,34.5016,true],[65,35.0335,false],[66,35.5654,false],[67,36.0973,false],[68,36.6292,true],[69,37.1611,false],[70,37.693,false],[71,38.2249,false],[72,38.7568,true],[73,39.2887,false],[74,39.8206,false],[75,40.3525,false],[76,40.8844,true],[77,41.4163,false],[78,41.9482,false],[79,42.4801,false],[80,43.012,true],[81,43.5439,false],[82,44.0758,false],[83,44.6077,false],[84,45.1396,true],[85,45.6715,false],[86,46.2034,false],[87,46.7353,false],[88,47.2672,true],[89,47.7991,false],[90,48.331,false],[91,48.8629,false],[92,49.3948,true],[93,49.9267,false],[94,50.4586,false],[95,50.9905,false],[96,51.5224,true],[97,52.0543,false],[98,52.5862,false],[99,53.1181,false],[100,53.65,true],[101,54.1819,false],[102,54.7138,false],[103,55.2457,false],[104,55.7776,true],[105,56.3095,false],[106,56.8414,false],[107,57.3733,false],[108,57.9052,true],[109,58.4371,false],[110,58.969,false],[111,59.5009,false],[112,60.0328,true],[113,60.5647,false],[114,61.0966,false],[115,61.6285,false],[116,62.1604,true],[117,62.6923,false],[118,63.2242,false],[119,63.7561,false],[120,64.288,true],[121,64.8199,false],[122,65.3518,false],[123,65.8837,false],[124,66.4156,true],[125,66.9475,false],[126,67.4794,false],[127,68.0113,false],[128,68.5432,true],[129,69.0751,false],[130,69.607,false],[131,70.1389,false],[132,70.6708,true],[133,71.2027,false],[134,71.7346,false],[135,72.2665,false],[136,72.7984,true],[137,73.3303,false],[138,73.8622,false],[139,74.3941,false],[140,74.926,true],[141,75.4579,false],[142,75.9898,false],[143,76.5217,false],[144,77.0536,true],[145,77.5855,false],[146,78.1174,false],[147,78.6493,false],[148,79.1812,true],[149,79.7131,false],[150,80.245,false],[151,80.7769,false],[152,81.3088,true],[153,81.8407,false],[154,82.3726,false],[155,82.9045,false],[156,83.4364,true],[157,83.9683,false],[158,84.5002,false],[159,85.0321,false],[160,85.564,true],[161,86.0959,false],[162,86.6278,false],[163,87.1597,false],[164,87.6916,true],[165,88.2235,false],[166,88.7554,false],[167,89.2873,false],[168,89.8192,true]]}</script>
+<script>
+'use strict';
+const PARAMS = {
+  width: 1080, height: 1920, fps: 30, exportFps: 60,
+  colors: {
+    night: '#05080F', center: '#101A26', ice: '#64E3F6', pale: '#C2F7FF',
+    gold: '#F8D893', rose: '#E84B75', white: '#F8F9F8', dim: '#A3BACA'
+  },
+  fonts: {
+    serif: '"Noto Serif CJK SC", "Songti SC", SimSun, serif',
+    sans: '"Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", sans-serif',
+    numeral: 'Georgia, "Noto Serif CJK SC", serif',
+    mono: '"Noto Sans Mono CJK SC", ui-monospace, monospace'
+  },
+  data: { p: .5, C: .3021, seed: 301, trials: 10000, players: 100, rolls: 5,
+    painSeed: 301, artSeed: 2419, skullPanel: '25%', skullFirst: '8.5%', fiveMiss: '3.1%' },
+  ring: { x: 540, y: 850, r: 415 },
+  chart: { left: 151, right: 980, height: 270, base: [851, 1254] },
+  // 每两小节切一段，k 直接索引波形 JSON。六个 burst 保持原表位置。
+  sections: [
+    [0, 'hook', '50% 暴击 → 第一刀只有 30%'],
+    [8, 'title', '片名卡 · 伪随机'],
+    [16, 'players', '真随机 · 100 人各抽 5 次'],
+    [24, 'misses', '连黑 5 次 · 3.1% · 百万人换算'],
+    [32, 'first', '第一刀 · 30.2%'],
+    [40, 'rise', '落空就递增 · 60.4% → 90.6%'],
+    [48, 'guarantee', '第四刀 · 100% 必暴'],
+    [56, 'reset', '暴击后重置 · 30.2%'],
+    [64, 'formula', 'PRD 公式 · P(N) = C × N'],
+    [72, 'history', '魔兽争霸 3 → Dota 2'],
+    [80, 'sim', '双分布模拟 · 计数与图线开始生长'],
+    [88, 'tail', '真随机长尾'],
+    [96, 'peak', 'PRD 峰值 · 两刀最多、最长四刀'],
+    [104, 'full', '一万刀完成'],
+    [112, 'mean', '平均约两刀 · PRD 更集中'],
+    [120, 'skull', '碎颅锤 · 面板 25%，首击 8.5%'],
+    [128, 'pity', '两种保底 · 硬保底与 PRD'],
+    [136, 'quote', '游戏不怕你非，'],
+    [144, 'punch', '怕你退游。'],
+    [152, 'close', '互动 · 你抽卡吃过几次大保底？'],
+    [160, 'poster', '终版海报 · 50% → 30%']
+  ],
+  bursts: ['guarantee', 'formula', 'sim', 'peak', 'mean', 'punch'],
+  hookQuestion: 2,
+  // [起拍 k, 结束拍 k, 文案]。没有下一句时留短暂空白。
+  subs: [
+    [0, 4, '面板写着 {50% 暴击}。'], [4, 8, '第一刀却只有 {30%}。'],
+    [8, 12, '有些游戏，会用一套{伪随机}算法。'],
+    [12, 16, '让 {100 个玩家}各抽 5 次。'],
+    [16, 20, '每次都是 {50%}，而且互不影响。'],
+    [20, 24, '有人{一发入魂}，有人次次落空。'],
+    [24, 28, '{连黑 5 次}，概率约 3.1%。'],
+    [28, 32, '一百万个人里，大约有 {3 万人}。'],
+    [32, 38, '面板 50%，第一刀实际是 {30.2%}。'],
+    [40, 44, '没暴击，第二刀升到 {60.4%}。'],
+    [44, 48, '还没暴击，第三刀就到 {90.6%}。'],
+    [48, 54, '前三刀都没暴击，第四刀{必暴}。'],
+    [56, 62, '一暴击，下一刀就回到 {30.2%}。'],
+    [64, 68, '这就是 {PRD}，伪随机分布。'],
+    [68, 72, '从 {C} 起步，每次没暴击就加一个 C。'],
+    [72, 78, '《魔兽争霸 3》先用，《Dota 2》沿用。'],
+    [80, 84, '两种判定，{各砍一万刀}。'],
+    [84, 88, '数一数，{几刀}才出一次暴击。'],
+    [88, 94, '真随机的长尾，拖到了{十几刀}。'],
+    [96, 102, '{PRD} 呢？两刀最常见，最长四刀。'],
+    [104, 110, '{一万刀}跑完，长尾还在。'],
+    [112, 118, '平均都约两刀，{PRD} 的间隔更集中。'],
+    [120, 124, '再看《Dota 2》的{碎颅锤}。'],
+    [124, 128, '面板 25%，第一下只有 {8.5%}。'],
+    [128, 132, '抽卡的{硬保底}，到规定次数才兜底。'],
+    [132, 136, '{PRD} 每次落空，就抬高下次的概率。'],
+    [136, 142, '游戏不怕你非，'], [144, 148, '怕你{退游}。'],
+    [148, 152, '少一点{极端连黑}，玩起来就稳一点。'],
+    [152, 158, '你抽卡吃过几次{大保底}？'],
+    [160, 166, '面板 {50%}，第一刀约 {30%}。']
+  ]
+};
+
+const TAU = Math.PI * 2;
+const SHOCK_DECAY = .8; // 原拍点表保留的冲击尾点。
+const MOTION = Object.freeze({
+  transition: .34, anticipation: .30, holdFrames: 3, restZoom: 1.02,
+  quick: .17, standard: .25, stagger: .02, labelSwap: .065,
+  subtitleEntry: .19, subtitleExit: .065, shakeFrames: 8
+});
+const clamp = x => Math.max(0, Math.min(1, x));
+const mix = (a, b, f) => a + (b - a) * f;
+const enterEase = x => 1 - (1 - clamp(x)) ** 4;
+const expoOut = x => (1 - 2 ** (-8 * clamp(x))) / (1 - 2 ** -8);
+const between = (t, a, b) => clamp((t - a) / (b - a));
+const firstFrameAt = (t, fps) => Math.ceil(t * fps - 1e-9);
+const frameIndexAt = (t, fps) => Math.floor(t * fps + 1e-9);
+function transitionAt(t, timeline) {
+  const to = activeSection(t, timeline), index = timeline.sections.indexOf(to);
+  const start = to.at, end = start + MOTION.transition;
+  if (index < 1 || t < start || t >= end) return undefined;
+  return { from: timeline.sections[index - 1], to, start, end,
+    progress: enterEase(between(t, start, end)) };
+}
+function chargeAt(t, beat, fps) {
+  const start = beat - MOTION.anticipation;
+  const hold = (firstFrameAt(beat, fps) - MOTION.holdFrames) / fps;
+  if (t < start || t >= beat) return { time:t, scale:1, shade:0, held:false };
+  const u = enterEase(between(t, start, hold));
+  return { time:Math.min(t, hold), scale:mix(1, .97, u), shade:.28 * u, held:t >= hold };
+}
+function impactAt(t, section, fps) {
+  const { effects, at } = section;
+  const frame = frameIndexAt(t, fps) - firstFrameAt(at, fps);
+  if (t < at) return { scale:1, x:0, y:0, flash:0, wave:0, waveProgress:0 };
+  // Hold the peak through the first displayed beat frame at either frame rate.
+  const frameAt = firstFrameAt(at, fps) / fps;
+  const hitAge = MOTION.transition * between(t, frameAt, at + MOTION.transition);
+  const scale = mix(effects.peak, MOTION.restZoom, expoOut(hitAge / MOTION.transition));
+  const shake = frame >= 0 && frame < MOTION.shakeFrames ?
+    effects.shake * (1 - frame / MOTION.shakeFrames) ** 2 : 0;
+  const angle = frame * 2.65 + .48;
+  const waveProgress = clamp(hitAge / MOTION.transition);
+  return { scale:effects.punch ? scale : 1, x:Math.cos(angle) * shake, y:Math.sin(angle) * shake,
+    flash:frame === 0 ? effects.flash : 0,
+    wave:(1 - waveProgress) ** 2 * effects.wave, waveProgress:expoOut(waveProgress) };
+}
+function cameraAt(t, timeline, fps) {
+  const section = activeSection(t, timeline);
+  const beat = t < section.at ? section.at : section.end;
+  const charge = section.id === 'poster' ? { time:t, scale:1, shade:0, held:false } : chargeAt(t, beat, fps);
+  const travel = between(charge.time, section.at, section.end);
+  const impact = impactAt(t, section, fps);
+  const handoff = section.at + MOTION.transition;
+  const push = charge.time < handoff ? mix(1, MOTION.restZoom, between(charge.time, section.at, handoff)) :
+    mix(MOTION.restZoom, 1.06, between(charge.time, handoff, section.end));
+  const drift = travel * ((section.k / 8) % 2 ? -1 : 1);
+  return { push, scale:charge.scale * (t >= section.at && t < handoff ? impact.scale : push),
+    x:impact.x + 10 * drift, y:impact.y - 15 * travel, charge, impact };
+}
+function incomingPose(u) {
+  const e = enterEase(u);
+  return { x:0, y:27 * (1 - e), scale:mix(1.055, 1, e) };
+}
+function sectionLayersAt(t, timeline) {
+  const section = activeSection(t, timeline);
+  return [{ section, a:1 }];
+}
+function hitScale(u, peak) {
+  return u < .11 ? mix(peak * 1.055, peak, enterEase(u / .11)) :
+    mix(peak, 1, expoOut((u - .11) / .89));
+}
+const subtitleKeywordScale = u => mix(1.3, 1, expoOut(u));
+function subtitleLayersAt(t, timeline, fps) {
+  const active = activeSubtitle(t, timeline);
+  if (active) {
+    const u = between(t, firstFrameAt(active.at, fps) / fps, active.at + MOTION.subtitleEntry);
+    return [{ sub:active, a:mix(.82, 1, enterEase(u)), y:34 * (1 - enterEase(u)),
+      keywordScale:subtitleKeywordScale(u), gold:enterEase(u / .45) }];
+  }
+  const prev = timeline.subs[timeline.subs.findLastIndex(sub => sub.end <= t)];
+  if (!prev || t >= prev.end + MOTION.subtitleExit) return [];
+  const u = enterEase(between(t, prev.end, prev.end + MOTION.subtitleExit));
+  return [{ sub:prev, a:1 - u, y:-16 * u, keywordScale:1, gold:1 }];
+}
+function ambientAt(t, chorus = 0) {
+  return {
+    left: 190 + 88 * Math.sin(t * .21), right: 1430 + 94 * Math.sin(t * .17),
+    breath: .013 * Math.sin(t * .82), starTime: t, orbit: t * .065, chorus
+  };
+}
+function playbackBeats(source) {
+  return source.beats.map(b => [b.k, b.t, b.downbeat]);
+}
+function readBeatData(html) {
+  return JSON.parse(html.match(/<script[^>]*id="beat-data"[^>]*>([\s\S]*?)<\/script>/)[1]);
+}
+function makeTimeline(source, params = PARAMS) {
+  const beats = Array.isArray(source.beats[0]) ? source.beats : playbackBeats(source);
+  const at = k => beats[k][1];
+  const bar = at(4) - at(0);
+  const sections = params.sections.map(([k, id, label], i) => ({ k, id, label, at: at(k),
+    end: i + 1 < params.sections.length ? at(params.sections[i + 1][0]) : source.duration,
+    settle: id === 'hook' ? at(k) : at(k + 4), burst: params.bursts.includes(id) }));
+  for (const section of sections) {
+    const strongest = section.id === 'hook' || section.id === 'punch';
+    const burst = section.burst;
+    section.effects = { punch:true, peak:1.12,
+      shake:strongest ? 4 : burst ? 3.6 : 2.5, flash:strongest ? .40 : burst ? .24 : 0,
+      wave:strongest ? 1 : burst ? .79 : .57 };
+  }
+  const byId = Object.fromEntries(sections.map(section => [section.id, section]));
+  const subs = params.subs.map(([k, endK, line]) => ({ k, endK, line, at: at(k), end: at(endK) }));
+  const question = { k: params.hookQuestion, at: at(params.hookQuestion) };
+  const posterHold = byId.poster.settle;
+  // 保留拍点表的落定拍与海报静置点，入场时长由 MOTION 单独定义。
+  const events = [];
+  const add = (kind, label, k, end = at(k)) => events.push({kind, label, k, at:at(k), end});
+  for (const section of sections) {
+    add('大切换', section.label, section.k, section.settle);
+    if (section.burst) add('冲击', section.label, section.k, section.at + SHOCK_DECAY);
+  }
+  add('画面', '钩子追问', question.k);
+  add('画面', '海报主体静置', byId.poster.k + 4, source.duration);
+  for (const sub of subs) add('字幕', sub.line, sub.k, sub.end);
+  events.sort((a, b) => a.at - b.at);
+  return { sections, byId, subs, question, posterHold, events, beats, bar, duration: source.duration };
+}
+function activeSection(t, timeline) {
+  return timeline.sections[timeline.sections.findLastIndex(section => section.at <= t)] ?? timeline.sections[0];
+}
+function activeSubtitle(t, timeline) {
+  const sub = timeline.subs[timeline.subs.findLastIndex(sub => sub.at <= t)];
+  return sub && t < sub.end ? sub : undefined;
+}
+function visualTimeAt(t, timeline) {
+  return Number.isFinite(t) ? Math.max(0, Math.min(t, timeline.posterHold)) : 0;
+}
+function random32(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6D2B79F5) >>> 0;
+    let x = Math.imul(s ^ (s >>> 15), s | 1);
+    x ^= x + Math.imul(x ^ (x >>> 7), x | 61);
+    return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function simulate(data, prd) {
+  const next = random32(data.seed);
+  const hits = [];
+  const bins = [0];
+  let gap = 0;
+  for (let attack = 1; attack <= data.trials; attack++) {
+    gap++;
+    if (next() < (prd ? Math.min(1, data.C * gap) : data.p)) {
+      while (bins.length <= gap) bins.push(0);
+      const rank = ++bins[gap];
+      hits.push({ attack, gap, rank, index: hits.length });
+      gap = 0;
+    }
+  }
+  return { hits, bins, unfinished: gap, longest: bins.length - 1 };
+}
+function prepare(params, timeline) {
+  const { data: d, chart, ring } = params;
+  const next = random32(d.painSeed);
+  const players = Array.from({length: d.players}, () => {
+    const rolls = Array.from({length: d.rolls}, () => next() < d.p);
+    const first = rolls.indexOf(true);
+    return { first: first < 0 ? Infinity : first + 1 };
+  });
+  const runs = [simulate(d, false), simulate(d, true)];
+  const maxGap = Math.max(4, ...runs.map(run => run.longest));
+  const maxCount = Math.max(...runs.flatMap(run => run.bins));
+  const yStep = Math.ceil(maxCount / 3 / 100) * 100 || 1;
+  const slot = (chart.right - chart.left) / maxGap;
+  const yUnit = chart.height / (3 * yStep);
+  const binAttacks = runs.map(run => {
+    const bins = Array.from({length: maxGap + 1}, () => []);
+    for (const hit of run.hits) bins[hit.gap].push(hit.attack);
+    return bins;
+  });
+  const art = random32(d.artSeed);
+  // 一万粒光点沿用模拟数据逐个入柱，在各自的时间上淡出。
+  const hits = runs.flatMap((run, group) => run.hits.map(hit => ({...hit, group})))
+    .sort((a, b) => a.attack - b.attack || a.group - b.group);
+  const { sim, tail, peak, full } = timeline.byId;
+  const reveals = {
+    tail: distributionAt({binAttacks}, 0, attacksAt(tail.at, timeline, d.trials)).longest,
+    peak: distributionAt({binAttacks}, 1, attacksAt(peak.at, timeline, d.trials)).peak
+  };
+  const cloud = Array.from({length: d.trials}, (_, i) => {
+    const e = hits.length <= d.trials ? hits[i] : hits[Math.floor(i * hits.length / d.trials)];
+    const group = e ? e.group : i % 2;
+    const theta = art() * TAU;
+    const r = ring.r + (art() - .5) * 32;
+    const side = Math.cos(theta) < 0 ? -1 : 1;
+    const row = chart.base[group];
+    const end = mix(sim.at, full.at, e ? e.attack / d.trials : .12 + .88 * art());
+    return {
+      group, theta, end,
+      sx: ring.x + r * Math.cos(theta), sy: ring.y + r * Math.sin(theta),
+      x: e ? chart.left + (e.gap - .5 + (art() - .5) * .66) * slot : mix(105, 980, art()),
+      y: e ? row - (e.rank - art()) * yUnit : row + 33 + art() * 34,
+      dx: side * (70 + 330 * art()), dy: (Math.sin(theta) < 0 ? -1 : 1) * (90 + art() * 220),
+      size: e ? .9 + art() * 1.35 : 2 + art() * 3, fly: 1.7 + art() * 2.3
+    };
+  });
+  const stars = Array.from({ length: 690 }, (_, i) => ({ x: art() * params.width,
+    y: art() * params.height, size: .7 + art() ** 4 * 3.2, phase: art() * TAU,
+    tone: i % 8 === 0 ? 2 : i % 4 === 0 ? 1 : 0, band: i % 3 }));
+  return { timeline, players, fiveBlack: players.filter(p => p.first === Infinity).length,
+    runs, binAttacks, reveals, maxGap, yStep, cloud, stars };
+}
+function attacksAt(t, timeline, trials) {
+  const { sim, full } = timeline.byId;
+  return trials * between(t, sim.at, full.at);
+}
+function binHeight(hitAttacks, attacks) {
+  let lo = 0, hi = hitAttacks.length;
+  while (lo < hi) {
+    const mid = Math.floor((lo + hi) / 2);
+    if (hitAttacks[mid] <= attacks) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo + (lo < hitAttacks.length ? clamp(attacks - (hitAttacks[lo] - 1)) : 0);
+}
+function distributionAt(data, group, attacks) {
+  const bins = data.binAttacks[group].map(hitAttacks => binHeight(hitAttacks, attacks));
+  const peak = bins.reduce((best, n, i) => n > bins[best] ? i : best, 0);
+  const longest = Math.max(0, bins.findLastIndex(n => n >= 1));
+  const count = bins.reduce((sum, n) => sum + n, 0);
+  const mean = count ? bins.reduce((sum, n, gap) => sum + n * gap, 0) / count : 0;
+  return { bins, peak, longest, mean };
+}
+
+function frameTools(ctx, params) {
+  const { colors: c, fonts } = params;
+  function alpha(a, fn) {
+    if (a <= 0) return;
+    ctx.save(); ctx.globalAlpha *= clamp(a); fn(); ctx.restore();
+  }
+  function fill(color, blur = 0, glow = color) {
+    ctx.fillStyle = color;
+    if (blur) { ctx.shadowColor = glow; ctx.shadowBlur = blur; }
+    ctx.fill();
+    if (blur) ctx.shadowBlur = 0;
+  }
+  function stroke(color, w = 1, blur = 0) {
+    ctx.strokeStyle = color; ctx.lineWidth = w;
+    if (blur) { ctx.shadowColor = color; ctx.shadowBlur = blur; }
+    ctx.stroke();
+    if (blur) ctx.shadowBlur = 0;
+  }
+  function line(x, y, X, Y, col, w = 1, a = 1, blur = 0) {
+    alpha(a, () => { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(X, Y); stroke(col, w, blur); });
+  }
+  function arc(x, y, r, u, v, col, w, a = 1, blur = 0) {
+    if (v <= u) return;
+    alpha(a, () => { ctx.beginPath(); ctx.arc(x, y, r, u, v); stroke(col, w, blur); });
+  }
+  function orb(x, y, r, col, a = 1, blur = 0) {
+    alpha(a, () => { ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); fill(col, blur); });
+  }
+  function spark(x, y, r, col, a = 1) {
+    alpha(a, () => {
+      ctx.beginPath(); ctx.moveTo(x, y - r); ctx.lineTo(x + r * .23, y - r * .21);
+      ctx.lineTo(x + r * .85, y); ctx.lineTo(x + r * .23, y + r * .21);
+      ctx.lineTo(x, y + r); ctx.lineTo(x - r * .23, y + r * .21);
+      ctx.lineTo(x - r * .85, y); ctx.lineTo(x - r * .23, y - r * .21);
+      ctx.closePath(); fill(col, r * 1.5);
+    });
+  }
+  function mist(x, y, r, col, a) {
+    alpha(a, () => {
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, col + 'A0'); g.addColorStop(.31, col + '44'); g.addColorStop(1, col + '00');
+      ctx.fillStyle = g; ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
+    });
+  }
+  function text(value, x, y, opt = {}) {
+    const { size = 40, font = 'serif', weight = 500, col = c.white, a = 1,
+      blur = 0, max = 930, align = 'center', track = 0 } = opt;
+    alpha(a, () => {
+      ctx.font = weight + ' ' + size + 'px ' + fonts[font];
+      ctx.fillStyle = col; ctx.textAlign = align;
+      if (blur) { ctx.shadowColor = col; ctx.shadowBlur = blur; }
+      if (track && 'letterSpacing' in ctx) ctx.letterSpacing = track + 'px';
+      ctx.fillText(value, x, y, max);
+    });
+  }
+  function title(value, x, y, size, a = 1, col = c.gold, max = 920, track = 4) {
+    text(value, x, y, { size, weight: 600, col, a, blur: 26, max, track });
+  }
+  function numeral(value, x, y, size, col = c.gold, a = 1, max = 900) {
+    text(value, x, y, { size, font: 'numeral', col, a, blur: 22, max, weight: 600 });
+  }
+  function tag(value, x, y, opt = {}) {
+    text(value, x, y, { size: 27, font: 'sans', col: c.dim, track: 2, ...opt });
+  }
+  return { ctx, c, fonts, alpha, fill, stroke, line, arc, orb, spark, mist, text, title, numeral, tag };
+}
+
+function background(g, ambient, params, data) {
+  const { left, right, breath, starTime: t, orbit, chorus } = ambient;
+  const { ctx, c } = g;
+  const { width: w, height: h } = params;
+  const sky = ctx.createRadialGradient(w * .52, h * .47, 30, w * .5, h * .48, 1050);
+  sky.addColorStop(0, c.center); sky.addColorStop(.55, '#0B1421'); sky.addColorStop(1, c.night);
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h);
+  g.mist(left, 465, 625 * (1 + breath), c.ice, .105 + chorus * .10 + breath);
+  g.mist(873, right, 594 * (1 - breath), c.ice, .10 + chorus * .11 - breath * .6);
+  for (let tone = 0; tone < 3; tone++) {
+    for (let band = 0; band < 3; band++) {
+      g.alpha(.13 + band * .18 + chorus * .12, () => {
+        ctx.beginPath();
+        for (const s of data.stars) {
+          if (s.tone !== tone) continue;
+          if (s.band !== band) continue;
+          const x = s.x + Math.sin(s.phase + t * .2) * 13;
+          const y = (s.y + h + 72 - t * (2 + tone) % (h + 48)) % (h + 48) - 24;
+          ctx.rect(x, y, s.size, s.size);
+        }
+        g.fill([c.ice, c.pale, c.gold][tone]);
+      });
+    }
+  }
+  // 斜向星轨贯穿上下半屏，亮度随副歌加强。
+  for (let i = 0; i < 4; i++) {
+    g.alpha(.08 + i * .012 + chorus * .05, () => {
+      ctx.beginPath(); ctx.ellipse(540, 985, 864 - i * 112, 644 + i * 112, -.36, 0, TAU);
+      g.stroke(c.ice, 1.4);
+    });
+  }
+  for (let i = 0; i < 13; i++) {
+    const a = i * TAU / 13 + orbit;
+    g.spark(540 + 564 * Math.cos(a), 980 + 770 * Math.sin(a), 4 + i % 4 * 2, i % 5 ? c.ice : c.gold, .25);
+  }
+}
+
+function dial(g, t, x, y, r, value, opt = {}) {
+  const { ctx, c } = g;
+  const { a = 1, color = c.ice, net = .6, spin = 1, pulse = 0 } = opt;
+  const lock = -Math.PI / 2;
+  g.alpha(a, () => {
+    g.mist(x, y, r * 1.36, c.ice, .34 + pulse * .23);
+    g.arc(x, y, r * 1.075, 0, TAU, c.ice, 1.5, .27);
+    g.arc(x, y, r * .943, 0, TAU, c.ice, 1.1, .27);
+    g.arc(x, y, r * .82, 0, TAU, c.ice, 1.2, .2);
+    const turn = t * .08 * spin;
+    for (let j = 0; j < 5; j++) {
+      const u = turn + j * TAU / 5;
+      g.arc(x, y, r * (j % 2 ? 1.075 : .943), u, u + .67, j === 0 ? c.gold : c.ice, j % 2 ? 1.6 : 3, .6, 10);
+    }
+    for (let band = 0; band < 2; band++) {
+      g.alpha(band ? .62 : .35, () => {
+        ctx.beginPath();
+        for (let i = 0; i < 100; i++) {
+          if ((i % 5 === 0) !== Boolean(band)) continue;
+          const u = lock + i * TAU / 100;
+          const v = i % 10 === 0 ? .931 : band ? .966 : .982;
+          ctx.moveTo(x + Math.cos(u) * r * v, y + Math.sin(u) * r * v);
+          ctx.lineTo(x + Math.cos(u) * r * 1.013, y + Math.sin(u) * r * 1.013);
+        }
+        g.stroke(band ? c.pale : c.ice, band ? 1.9 : 1);
+      });
+    }
+    const points = Array.from({length: 17}, (_, i) => {
+      const u = i * TAU / 17 + turn * .39;
+      return [x + Math.cos(u) * r * .82, y + Math.sin(u) * r * .82];
+    });
+    if (net > 0) {
+      g.alpha(net * (.22 + pulse * .15), () => {
+        ctx.beginPath();
+        for (let i = 0; i < points.length; i++) {
+          const [X, Y] = points[i];
+          for (const k of [2, 5, 8]) {
+            const [U, V] = points[(i + k) % points.length];
+            ctx.moveTo(X, Y); ctx.lineTo(U, V);
+          }
+        }
+        g.stroke(c.ice, 1.05);
+      });
+      points.forEach(([X, Y], i) => g.orb(X, Y, i % 4 ? 3 : 5, i % 4 ? c.ice : c.gold, net * .85, 10));
+    }
+    const end = lock + TAU * clamp(value);
+    if (value > 0) {
+      g.arc(x, y, r, lock, end, color, 25 + 4 * pulse, .23, 31);
+      g.arc(x, y, r, lock, end, color, 9 + 3 * pulse, .97, 20);
+      g.arc(x, y, r, lock, end, c.white, 2, .8, 9);
+      const px = x + Math.cos(end) * r, py = y + Math.sin(end) * r;
+      g.orb(px, py, 8 + 4 * pulse, color, 1, 25);
+      g.spark(px, py, 16 + 12 * pulse, c.white, .9);
+    }
+  });
+}
+
+const FACE_PIPS = [[], [[0,0]], [[-1,-1],[1,1]], [[-1,-1],[0,0],[1,1]],
+  [[-1,-1],[-1,1],[1,-1],[1,1]], [[-1,-1],[-1,1],[0,0],[1,-1],[1,1]],
+  [[-1,-1],[-1,0],[-1,1],[1,-1],[1,0],[1,1]]];
+function die(g, x, y, size, turn, opt = {}) {
+  const { ctx, c } = g;
+  const { a = 1, hot = 0, pitch = -.43 } = opt;
+  const edge = mixColor(c.ice, c.rose, hot), pip = mixColor(c.pale, c.rose, hot),
+    center = mixColor(c.gold, c.rose, hot);
+  const zTurn = -.16 + .07 * Math.sin(turn);
+  const cy = Math.cos(turn), sy = Math.sin(turn), cx = Math.cos(pitch), sx = Math.sin(pitch);
+  const cz = Math.cos(zTurn), sz = Math.sin(zTurn);
+  const rotate = (X, Y, Z) => {
+    const xx = cy * X + sy * Z, zz = cy * Z - sy * X;
+    const yy = cx * Y - sx * zz;
+    return [xx * cz - yy * sz, xx * sz + yy * cz, sx * Y + cx * zz];
+  };
+  const faces = [
+    { at: (u, v) => [u,v,1], pips: 5 }, { at: (u, v) => [-u,v,-1], pips: 2 },
+    { at: (u, v) => [1,v,-u], pips: 3 }, { at: (u, v) => [-1,v,u], pips: 4 },
+    { at: (u, v) => [u,1,-v], pips: 6 }, { at: (u, v) => [u,-1,v], pips: 1 }
+  ];
+  const pt = face => (u, v) => {
+    const [X, Y, Z] = rotate(...face.at(u, v));
+    const k = size * 6 / (6 - Z);
+    return [x + X * k, y + Y * k];
+  };
+  const path = (at, points) => {
+    ctx.beginPath(); ctx.moveTo(...at(...points[0]));
+    for (let i = 1; i < points.length; i++) ctx.lineTo(...at(...points[i]));
+    ctx.closePath();
+  };
+  g.alpha(a, () => {
+    g.mist(x, y, size * 3, edge, .44 + hot * .15);
+    for (const face of faces) {
+      const z = rotate(...face.at(0, 0))[2];
+      // Perspective visibility: the face normal must point toward the camera at z=6.
+      if (z <= 1 / 6) continue;
+      const at = pt(face);
+      path(at, [[-.87,-1],[.87,-1],[1,-.87],[1,.87],[.87,1],[-.87,1],[-1,.87],[-1,-.87]]);
+      const grad = ctx.createLinearGradient(x - size, y - size, x + size, y + size);
+      grad.addColorStop(0, '#183E54'); grad.addColorStop(.56, '#102638'); grad.addColorStop(1, '#091521');
+      g.fill(grad); g.stroke(edge, 4, 20);
+      path(at, [[-.76,-.85],[.76,-.85],[.85,-.76],[.85,.76],[.76,.85],[-.76,.85],[-.85,.76],[-.85,-.76]]);
+      g.stroke(c.pale, 1.3);
+      FACE_PIPS[face.pips].forEach(([u,v]) => {
+        const pipe = Array.from({length: 16}, (_, i) => [u * .51 + Math.cos(i * TAU / 16) * .111,
+          v * .51 + Math.sin(i * TAU / 16) * .111]);
+        path(at, pipe); g.fill(u === 0 && v === 0 ? center : pip, 13);
+      });
+    }
+  });
+}
+
+function mixColor(from, to, u) {
+  return '#' + [1, 3, 5].map(i => Math.round(mix(parseInt(from.slice(i, i + 2), 16),
+    parseInt(to.slice(i, i + 2), 16), u)).toString(16).padStart(2, '0')).join('');
+}
+function shock(g, impact, x, y, radius, color) {
+  const { wave, waveProgress: u } = impact;
+  if (!wave) return;
+  const r = radius * (.54 + u * 1.57);
+  g.arc(x, y, r, 0, TAU, color, 6, wave * .8, 27);
+  g.arc(x, y, r, 0, TAU, g.c.white, 2.1, wave * .81, 12);
+  g.arc(x, y, r * .91, 0, TAU, color, 2.3, wave * .34, 16);
+  g.mist(x, y, radius * 1.7, color, wave * .16);
+  for (let i = 0; i < 25; i++) {
+    const a = i * 2.4, d = r * (.68 + (i % 9) * .041);
+    const dx = Math.cos(a), dy = Math.sin(a), v = d + 19 + 38 * wave;
+    g.line(x + dx * d, y + dy * d, x + dx * v, y + dy * v, color, 2.1, wave * .72, 11);
+  }
+}
+function entrance(t, section) {
+  return expoOut(between(t, section.at, section.at + MOTION.transition));
+}
+function pose(g, state, x, y, draw) {
+  g.alpha(state.a, () => {
+    const { ctx } = g;
+    ctx.translate(x + state.x, y + state.y); ctx.scale(state.scale, state.scale); ctx.translate(-x, -y);
+    draw();
+  });
+}
+function reveal(g, t, start, order, x, y, draw, duration = MOTION.standard) {
+  const at = start + order * MOTION.stagger;
+  const u = between(t, at, at + duration);
+  if (t < at) return;
+  pose(g, { ...incomingPose(u), a:enterEase(u * 3) }, x, y, draw);
+}
+function hitText(g, t, at, x, y, draw, peak = 1.19) {
+  if (t < at) return;
+  const u = between(t, at, at + MOTION.transition);
+  pose(g, { a:1, x:0, y:21 * (1 - expoOut(u)), scale:hitScale(u, peak) }, x, y, draw);
+}
+function replaceLabel(g, t, at, x, y, before, after) {
+  if (t < at) { before(); return; }
+  const u = between(t, at, at + MOTION.labelSwap);
+  const e = enterEase(u);
+  pose(g, { a:1 - e, x:0, y:-24 * e, scale:1 - .035 * e }, x, y, before);
+  const motion = between(t, at, at + MOTION.quick);
+  pose(g, { ...incomingPose(motion), a:mix(.65, 1, e) }, x, y, after);
+}
+function rollProgress(t, start, duration = MOTION.standard) {
+  return enterEase(between(t, start, start + duration));
+}
+function rollingPair(from, to, u) {
+  return { from: String(from), to: String(to), u: clamp(u) };
+}
+function counterAt(t, timeline, trials) {
+  const { sim, full } = timeline.byId;
+  const count = Math.ceil((full.at - sim.at) / MOTION.quick);
+  const phase = between(t, sim.at, full.at) * count;
+  const step = Math.min(count - 1, Math.floor(phase));
+  const valueAt = index => Math.round(trials * index / count);
+  return rollingPair(valueAt(step), valueAt(step + 1), enterEase(phase - step));
+}
+function rollingNumber(g, {from, to, u}, x, y, size, col, max = 900, direction = 1, opt = {}) {
+  const { ctx, fonts } = g;
+  ctx.save();
+  ctx.font = '600 ' + size + 'px ' + fonts.numeral;
+  const digitWidth = ctx.measureText('0').width;
+  const widthOf = ch => /^\d$/.test(ch) ? digitWidth : ch === ' ' ? 0 : ctx.measureText(ch).width;
+  const length = Math.max(from.length, to.length);
+  const a = from.padStart(length), b = to.padStart(length);
+  const widths = Array.from({length}, (_, i) => mix(widthOf(a[i]), widthOf(b[i]), u));
+  const width = widths.reduce((sum, n) => sum + n, 0);
+  const rebound = u > .72 && from !== to ? 1 + Math.sin(Math.PI * between(u, .72, 1)) * .053 : 1;
+  const scale = Math.min(1, max / width);
+  ctx.translate(x, y); ctx.scale(scale * rebound, rebound);
+  ctx.beginPath(); ctx.rect(-width / 2 - 22, -size * .67, width + 44, size * 1.34); ctx.clip();
+  let left = -width / 2;
+  const paint = (ch, cx, cy, alpha) => {
+    if (ch !== ' ') g.text(ch, cx, cy, { size, col, a:alpha, max:digitWidth * 2.5,
+      font:'numeral', weight:600, blur:17, ...opt });
+  };
+  widths.forEach((w, i) => {
+    const cx = left + w / 2;
+    if (a[i] === b[i]) paint(a[i], cx, 0, 1);
+    else {
+      paint(a[i], cx, -size * .93 * u * direction, 1 - u);
+      paint(b[i], cx, size * .93 * (1 - u) * direction, u);
+    }
+    left += w;
+  });
+  ctx.restore();
+}
+function opening(f) {
+  const { g, t, section, data: {timeline}, ring: {x} } = f;
+  const { c } = g;
+  if (section.id === 'title') {
+    hitText(g, t, section.at, x, 1363, () => g.title('伪随机', x, 1363, 154, 1, c.gold, 780, 24), 1.05);
+    reveal(g, t, section.at, 1, x, 1486, () =>
+      g.tag('PSEUDO RANDOM DISTRIBUTION', x, 1486, {font:'mono', size:26, track:5}));
+    reveal(g, t, section.at, 2, x, 306, () => g.tag('概率笔记 / 02', x, 306,
+      {size:37, col:c.white, track:10}));
+    return;
+  }
+  const at = section.at;
+  if (t < at) {
+    g.text('面  板  概  率', x, 1150, {size:33, col:c.pale, track:5});
+    return;
+  }
+  hitText(g, t, at, x, 331, () => g.title('50% 暴击', x, 331, 153, 1, c.gold, 790, 9));
+  g.text('第 一 刀 只 有', x, 940, {size:42, track:5, col:c.white});
+  hitText(g, t, at, x, 1082, () => g.numeral('30%', x, 1082, 167, c.rose));
+  reveal(g, t, at, 2, x, 1400, () => replaceLabel(g, t, timeline.question.at, x, 1400,
+    () => g.title('第一刀，几成？', x, 1400, 62),
+    () => g.title('游戏里的概率，是假的？', x, 1400, 62)));
+}
+function playerField(f) {
+  const { g, t, data } = f;
+  const { c } = g;
+  const { players, misses } = data.timeline.byId;
+  playersScene(f);
+  const focus = rollProgress(t, misses.at);
+  data.players.forEach(({ first }, i) => {
+    const col = i % 10, row = Math.floor(i / 10);
+    const offset = Math.floor((col + row) / 4) * MOTION.stagger;
+    const k = expoOut(between(t, players.at + offset, players.at + MOTION.transition));
+    const a = i * TAU / 100 - TAU / 4, bow = Math.sin(Math.PI * k) * 37;
+    const x = 540 + mix(415 * Math.cos(a), (col - 4.5) * 80, k) + bow * Math.sin(a);
+    const wave = Math.sin(t * 2.4 + row * .56 + col * .37) * 3.8 * k;
+    const y = 850 + mix(415 * Math.sin(a), (row - 4.5) * 69, k) - bow * Math.cos(a) + wave;
+    const empty = first === Infinity, firstWin = first === 1;
+    const color = empty ? mixColor(c.pale, c.rose, focus) : firstWin ? c.gold : c.ice;
+    const aPlayer = mix(empty || firstWin ? .9 : .54, empty ? 1 : .32, focus);
+    g.alpha(aPlayer, () => {
+      g.orb(x, y - 8, 8.7, color, 1, empty ? 10 * focus : firstWin ? 10 : 0);
+      g.arc(x, y + 17, 14.5, Math.PI * 1.08, Math.PI * 1.92, color, 6.5);
+      if (empty || firstWin) g.arc(x, y, 25, 0, TAU, color, 1.35 + (empty ? 2.65 * focus : 0),
+        empty ? .6 + .4 * focus : .6);
+      if (empty) g.arc(x, y, 31, 0, TAU, c.rose, 1.6, .48 * focus);
+    });
+  });
+}
+function playersScene(f) {
+  const { g, t, section, data, d } = f;
+  const { c } = g;
+  const at = section.at;
+  if (section.id === 'misses') {
+    hitText(g, t, at, 729, 1382, () => g.numeral(d.fiveMiss, 729, 1382, 114, c.rose), 1.065);
+    reveal(g, t, at, 1, 355, 1382, () => g.text('理论概率   1/32  ≈', 355, 1382, {size:46}));
+    reveal(g, t, at, 2, 540, 1256, () => g.tag('这次有 ' + data.fiveBlack + ' 人连黑 5 次', 540, 1256, {size:35, col:c.white}));
+    reveal(g, t, at, 3, 540, 1470, () => g.text('真随机，总有人被天谴。', 540, 1470, {size:34, col:c.white}));
+    reveal(g, t, at, 4, 540, 1530, () => g.text('100 万人里，约 3 万人', 540, 1530, {size:39, col:c.gold}));
+  } else {
+    g.title('还没中  ' + data.fiveBlack + ' 人', 540, 1400, 78, .58);
+    reveal(g, t, at, 2, 540, 1272, () =>
+      g.tag('金色为首抽即中    白圈为仍未中', 540, 1272, {col:c.pale, size:31}));
+  }
+}
+function probability(n, d) { return Math.min(1, d.C * n); }
+function percent(n, d) { return n === 4 ? '100%' : (probability(n, d) * 100).toFixed(1) + '%'; }
+function mechanismInfo(f) {
+  const { g, t, data, d, section, ring: {x} } = f;
+  const { c } = g;
+  const { first, rise, guarantee, reset } = data.timeline.byId;
+  if (section === first) {
+    rollingNumber(g, rollingPair('50%', percent(1, d), rollProgress(t, first.at)), x, 986, 142, c.rose, 578, -1);
+  } else if (section === rise) {
+    rollingNumber(g, rollingPair(percent(1, d), percent(2, d), rollProgress(t, rise.at)), 294, 986, 126, c.rose, 310);
+    reveal(g, t, rise.at, 1, x, 986, () => g.text('→', x, 986, {size:58, col:c.ice}));
+    reveal(g, t, rise.at, 2, 786, 986, () => rollingNumber(g,
+      rollingPair(percent(2, d), percent(3, d), rollProgress(t, rise.settle - MOTION.standard)), 786, 986, 126, c.rose, 310));
+  } else if (section === guarantee) {
+    rollingNumber(g, rollingPair(percent(3, d), percent(4, d), rollProgress(t, guarantee.at)), x, 986, 142, c.rose, 578);
+  } else if (section === reset) {
+    rollingNumber(g, rollingPair(percent(4, d), percent(1, d), rollProgress(t, reset.at)), x, 986, 142, c.rose, 578, -1);
+  }
+}
+function mechanism(f) {
+  const { g, t, section, d, ring: {x} } = f;
+  const { c } = g;
+  const { at, id } = section;
+  const formula = id === 'formula' || id === 'history', history = id === 'history';
+  const hot = id === 'guarantee', rise = id === 'rise';
+  if (!formula) {
+    mechanismInfo(f);
+    reveal(g, t, at, 1, x, 857, () =>
+      g.text(id === 'reset' ? '重置  ·  第 1 刀' : rise ? '第 2 刀  →  第 3 刀' : hot ? '第 4 刀' : '第 1 刀',
+        x, 857, {size:49, col:c.white, track:5}));
+    if (hot) hitText(g, t, at, x, 1127, () => g.title('必暴', x, 1127, 72, 1, c.gold, 410, 12), 1.12);
+  }
+  if (history) {
+    g.title('《魔兽争霸 3》', x, 1370, 58);
+    reveal(g, t, at, 1, x, 1460, () => g.text('Dota 2 沿用', x, 1460, {size:51, col:c.pale}));
+  } else {
+    const u = rise ? rollProgress(t, section.settle - MOTION.standard) : 1;
+    for (let j = 0; j < 4; j++) {
+      const X = 198 + 228 * j;
+      const strength = id === 'first' || id === 'reset' ? Number(j === 0) : rise ?
+        j === 1 ? 1 - u : j === 2 ? u : 0 : Number(hot && j === 3);
+      const past = formula || hot || id === 'reset' || j <= (rise ? 2 : 0);
+      reveal(g, t, at, j + 1, X, 1400, () => {
+        if (j < 3) g.line(X + 17, 1354, X + 211, 1354, c.ice, 2, past ? .63 : .2, 7);
+        g.orb(X, 1354, 6, c.ice, past ? .75 : .28, 14);
+        g.orb(X, 1354, 6 + 5 * strength, c.gold, strength, 14);
+        g.tag('第 ' + (j + 1) + ' 刀', X, 1400, {size:27, col:c.dim});
+        if (past) g.text(j === 3 ? '必暴' : percent(j + 1, d), X, 1467, {size:42, weight:600, col:c.pale});
+      });
+    }
+  }
+}
+function formulaCore(f) {
+  const { g, t, data, ring: {x} } = f;
+  const { c } = g, at = data.timeline.byId.formula.at;
+  mechanism(f);
+  hitText(g, t, at, x, 768, () => g.title('P(N) = C × N', x, 768, 89, 1, c.gold, 680, 1), 1.10);
+  reveal(g, t, at, 1, x, 606, () => g.tag('PRD', x, 606, {size:54, col:c.ice, font:'mono', track:14}));
+  reveal(g, t, at, 2, x, 919, () => g.text('N  是重置后的第几刀', x, 919, {size:41, col:c.white}));
+  reveal(g, t, at, 3, x, 1015, () => g.text('C  ≈  30.2%  <  50%', x, 1015, {size:46, col:c.ice}));
+  reveal(g, t, at, 4, x, 1124, () => g.text('C × N ≥ 1  必暴', x, 1124, {size:39, col:c.gold}));
+}
+function plot(f, snap, group) {
+  const { g, t, data, chart } = f;
+  const { ctx, c } = g;
+  const { left, right, height } = chart;
+  const base = chart.base[group], slot = (right - left) / data.maxGap;
+  const limit = 3 * data.yStep;
+  const col = group ? c.ice : c.pale;
+  const { sim, tail, peak, full } = data.timeline.byId;
+  const markerAt = (group ? peak : tail).at;
+  const marked = enterEase(between(t, markerAt, markerAt + MOTION.standard));
+  const peakBin = data.reveals.peak;
+  // 标注固定在揭示时的样本上，最终结果随「一万刀完成」一起更新。
+  const farthest = data.reveals.tail, finalTail = data.runs[0].longest;
+  const finish = rollProgress(t, full.at);
+  const cx = i => left + (i - .5) * slot;
+  const cy = i => base - height * (snap.bins[i] || 0) / limit;
+  const born = .6 + .4 * entrance(t, sim);
+  g.alpha(born, () => {
+    const haze = ctx.createLinearGradient(0, base - height - 5, 0, base);
+    haze.addColorStop(0, '#64E3F600'); haze.addColorStop(1, '#64E3F619');
+    ctx.fillStyle = haze; ctx.fillRect(left, base - height - 5, right - left, height + 5);
+    g.tag(group ? 'PRD  /  伪随机' : '真随机', left, base - height - 41,
+      {align:'left', size:37, col, weight:700, max:420, track:5});
+    g.tag(group ? 'C ≈ 30.2%' : '每刀 50%', right, base - height - 40,
+      {align:'right', size:27, col:c.white, max:200, track:1});
+    for (let i = 0; i <= 3; i++) {
+      const y = base - height * i / 3;
+      if (i) {
+        const extent = enterEase(between(t, sim.at + .025 * i, sim.at + MOTION.transition));
+        g.line(left, y, mix(left, right, extent), y, c.ice, 1.2, .26);
+      }
+      g.tag(String(i * data.yStep), left - 18, y, {font:'mono', align:'right', size:25, max:70, track:0});
+    }
+    const grad = ctx.createLinearGradient(0, base, 0, base - height);
+    grad.addColorStop(0, group ? '#12414C' : '#122A45');
+    grad.addColorStop(.58, group ? '#57CDE2' : '#65A8D4');
+    grad.addColorStop(1, col);
+    ctx.beginPath();
+    for (let i = 1; i <= data.maxGap; i++) {
+      if (!snap.bins[i]) continue;
+      ctx.rect(cx(i) - slot * .36, cy(i), slot * .72, base - cy(i));
+    }
+    g.fill(grad, 9, col);
+    const drawU = expoOut(between(t, sim.at + .09 * group, sim.at + MOTION.transition));
+    const tip = mix(left, right, drawU);
+    const xs = [left, ...Array.from({length: data.maxGap}, (_, i) => cx(i + 1)), right];
+    const ys = [base, ...Array.from({length: data.maxGap}, (_, i) => cy(i + 1)), base];
+    ctx.beginPath(); ctx.moveTo(left, base);
+    let tipY = base;
+    for (let i = 1; i < xs.length; i++) {
+      if (xs[i] <= tip) { ctx.lineTo(xs[i], ys[i]); tipY = ys[i]; }
+      else {
+        tipY = mix(ys[i - 1], ys[i], between(tip, xs[i - 1], xs[i]));
+        ctx.lineTo(tip, tipY); break;
+      }
+    }
+    const glow = ctx.createLinearGradient(tip - 120, 0, tip + 1, 0);
+    glow.addColorStop(0, col + '00'); glow.addColorStop(.78, col + '7A'); glow.addColorStop(1, c.white);
+    const light = Math.sin(Math.PI * drawU);
+    g.alpha(light * .58, () => {
+      ctx.shadowColor = col; ctx.shadowBlur = 16; ctx.strokeStyle = glow; ctx.lineWidth = 6; ctx.stroke();
+    });
+    g.stroke(col, 2.3, 6);
+    g.orb(tip, tipY, 5, col, light * .88, 20);
+    // Sweep light along the live distribution after its initial draw.
+    const scan = left + (right - left) * (.5 - .5 * Math.cos((t - sim.at) * 1.45 - group * .25));
+    if (scan > left && scan < tip) {
+      const j = xs.findIndex(x => x > scan);
+      const y = mix(ys[j - 1], ys[j], between(scan, xs[j - 1], xs[j]));
+      g.orb(scan, y, 3.5, col, drawU * .64, 19);
+    }
+    if (group && marked && peakBin) {
+      const i = peakBin, x = cx(i), y = cy(i);
+      g.alpha(marked, () => {
+        const peakFill = ctx.createLinearGradient(0, base, 0, y);
+        peakFill.addColorStop(0, '#5A2749'); peakFill.addColorStop(1, c.rose);
+        ctx.beginPath(); ctx.rect(x - slot * .36, y, slot * .72, base - y); g.fill(peakFill, 17, c.rose);
+        g.spark(x, y - 2, 8, c.rose);
+        g.line(x + 14, y - 6, x + 132, y - 27, c.rose, 2, .86, 8);
+      });
+      reveal(g, t, peak.at, 1, x + 144, y - 30, () => g.tag('峰值 · ' + i + ' 刀', x + 144, y - 30,
+        {align:'left', size:32, col:c.rose, max:196, track:1, weight:700}));
+    }
+    if (!group && marked) {
+      for (let i = 10; i <= finalTail; i++) {
+        g.orb(cx(i), cy(i) - 5, 3.3, c.gold, marked * (i <= farthest ? 1 : finish) * clamp(snap.bins[i]), 12);
+      }
+      if (farthest >= 10) {
+        const x = cx(mix(farthest, finalTail, finish)), y = base - 80;
+        g.line(x, base - 13, x, y + 24, c.gold, 1.8, .68 * marked);
+        reveal(g, t, tail.at, 1, x, y, () => replaceLabel(g, t, full.at, x, y,
+          () => g.tag('长尾到 ' + farthest + ' 刀', x, y, {align:'right', size:34, col:c.gold, max:269, track:1}),
+          () => g.tag('长尾到 ' + finalTail + ' 刀', x, y, {align:'right', size:34, col:c.gold, max:269, track:1})));
+      }
+    }
+    for (let i = 1; i <= data.maxGap; i++) {
+      g.tag(String(i), cx(i), base + 30, {size:26, col: mixColor(c.dim, c.gold, marked * (group ? Number(i === peakBin) :
+          Number(i === farthest) * (1 - finish) + Number(i === finalTail) * finish)),
+        font:'mono', max:slot - 2, track:0});
+    }
+  });
+}
+function particles(f) {
+  const { g, t, data } = f;
+  const { ctx, c } = g;
+  const { sim, full } = data.timeline.byId;
+  if (t >= full.at) return;
+  const fade = 1 - enterEase(between(t, full.at - MOTION.transition, full.at));
+  const spots = [[], []];
+  for (const p of data.cloud) {
+    const age = t - p.end;
+    const launch = Math.max(sim.at, p.end - p.fly);
+    if (age >= .42 || t < launch) continue;
+    const k = between(t, launch, p.end) ** 2.4;
+    const bulge = Math.sin(Math.PI * k);
+    const X = mix(p.sx, p.x, k) + p.dx * bulge;
+    const Y = mix(p.sy, p.y, k) + p.dy * bulge;
+    const size = p.size * (.40 + .86 * bulge) * (1 - enterEase(age / .42)) * enterEase((t - launch) / .10);
+    spots[p.group].push(X, Y, size);
+  }
+  spots.forEach((group, i) => g.alpha(fade * (i ? .29 : .25), () => {
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.beginPath();
+    for (let j = 0; j < group.length; j += 3) {
+      const size = group[j + 2];
+      ctx.rect(group[j] - size / 2, group[j + 1] - size / 2, size, size);
+    }
+    g.fill(i ? c.ice : c.pale);
+  }));
+}
+function chorus(f) {
+  const { g, t, data, d, ring: {x} } = f;
+  const { c } = g;
+  const { sim, tail, full, mean } = data.timeline.byId;
+  const attacks = attacksAt(t, data.timeline, d.trials);
+  const [iid, prd] = [0, 1].map(group => distributionAt(data, group, attacks));
+  particles(f);
+  plot(f, iid, 0);
+  plot(f, prd, 1);
+  replaceLabel(g, t, full.at, x, 292,
+    () => hitText(g, t, sim.at, x, 292, () => g.title('一万刀，两种分布', x, 292, 77, 1, c.gold, 850, 4), 1.07),
+    () => g.title('一万刀跑完', x, 292, 90, 1, c.gold, 930, 4));
+  rollingNumber(g, counterAt(t, data.timeline, d.trials), 423, 426, 154, c.white, 493);
+  reveal(g, t, sim.at, 1, 809, 426, () => {
+    g.text('/ ' + d.trials + ' 刀', 809, 410, {size:43, font:'numeral', col:c.gold, max:231});
+    g.tag('每组', 809, 460, {size:24, col:c.pale});
+  });
+  reveal(g, t, sim.at, 2, 157, 510, () => g.tag('出现次数', 157, 510, {size:24, col:c.dim}));
+  const style = {size:51, weight:600, col:c.gold, blur:15, max:850};
+  replaceLabel(g, t, mean.at, x, 1398, () => {
+    g.text('两次暴击相隔多少刀', x, 1358, {size:43, col:c.white});
+    g.tag('计入首次暴击  ·  末段未暴击不计', x, 1503, {size:27, col:c.dim});
+    reveal(g, t, tail.at, 1, x, 1435, () => {
+      g.text('最长间隔  ·', 367, 1435, style);
+      rollingNumber(g, rollingPair(data.reveals.tail, data.runs[0].longest, rollProgress(t, full.at)), 555, 1435, 51, c.gold, 90);
+      g.text('刀  /', 628, 1435, style);
+      rollingNumber(g, longestAt(t, data, 1), 699, 1435, 51, c.gold, 75);
+      g.text('刀', 757, 1435, style);
+    });
+  }, () => {
+    hitText(g, t, mean.at, x, 1398, () => g.title('平均都约 2 刀', x, 1398, 72, 1, c.gold, 890), 1.11);
+    reveal(g, t, mean.at, 1, x, 1497, () =>
+      g.text('真随机 ' + iid.mean.toFixed(2) + ' 刀     ·     PRD ' + prd.mean.toFixed(2) + ' 刀', x, 1497,
+        {size:40, col:c.white}));
+  });
+}
+function longestAt(t, data, group) {
+  const { timeline, binAttacks } = data;
+  const { sim, full } = timeline.byId;
+  const eventTime = attack => mix(sim.at, full.at, attack / PARAMS.data.trials);
+  let from = 0, to = 0, last = sim.at;
+  for (let bin = 1; bin < binAttacks[group].length; bin++) {
+    const first = binAttacks[group][bin][0];
+    if (first === undefined) continue;
+    const at = eventTime(first);
+    if (t < at || at < last) continue;
+    from = to; to = bin; last = at;
+  }
+  return rollingPair(from, to, rollProgress(t, last, MOTION.quick));
+}
+
+function skull(f) {
+  const { g, t, d, section: {at} } = f;
+  const { c } = g;
+  const pair = rollingPair(d.skullPanel, d.skullFirst, rollProgress(t, at));
+  rollingNumber(g, pair, 540, 913, 198, c.rose, 750, -1);
+  reveal(g, t, at, 1, 540, 399, () => g.title('碎颅锤', 540, 399, 132, 1, c.gold, 870, 16));
+  reveal(g, t, at, 2, 540, 281, () => g.tag('DOTA 2', 540, 281, {font:'mono',size:30,track:10,col:c.pale}));
+  reveal(g, t, at, 2, 540, 742, () => g.tag('第一下', 540, 742, {size:41, col:c.white, track:10}));
+  reveal(g, t, at, 3, 540, 1298, () => {
+    g.tag('面板', 274, 1240, {size:34,col:c.pale});
+    g.numeral(d.skullPanel, 271, 1348, 95, c.gold, 1, 460);
+    g.tag('首击', 810, 1240, {size:32,col:c.pale});
+    rollingNumber(g, pair, 810, 1348, 95, c.rose, 263, -1);
+  });
+  reveal(g, t, at, 4, 540, 1496, () => g.text('长期平均仍约为 25%', 540, 1496, {size:43,col:c.white}));
+}
+function pity(f) {
+  const { g, t, section } = f;
+  const { c } = g, at = section.at;
+  g.title('两种保底思路', 540, 328, 104, 1, c.gold, 910, 9);
+  reveal(g, t, at, 1, 540, 545, () => g.title('抽卡硬保底', 540, 545, 72, 1, c.gold, 880));
+  reveal(g, t, at, 2, 540, 630, () => g.text('到了规定次数，必出', 540, 630, {size:38,col:c.white}));
+  reveal(g, t, at, 2, 540, 1024, () => g.title('PRD 逐步抬高', 540, 1024, 74, 1, c.gold, 880));
+  reveal(g, t, at, 3, 540, 1115, () => g.text('每次落空，下次更容易出', 540, 1115, {size:38,col:c.white}));
+  const tracks = [
+    { y:862, col:c.gold, points:[0,0,0,0,0,1] },
+    { y:1414, col:c.ice, points:[0,.15,.34,.56,.76,1] }
+  ];
+  tracks.forEach(({y, col, points}, j) => {
+    const growth = expoOut(between(t, at + j * MOTION.stagger, at + MOTION.transition));
+    const X = i => 148 + i * 157;
+    g.line(X(0), y + 29, mix(X(0), X(5), growth), y + 29, c.ice, 1.5, .38);
+    const sweep = (.5 + .5 * Math.sin((t - at) * 1.7 + j * .8)) * growth;
+    g.orb(mix(X(0), X(5), sweep), y + 29, 3, col, .65 * growth, 14);
+    for (let i = 0; i < points.length; i++) {
+      const k = clamp(growth * (points.length - 1) - i + 1);
+      const x = X(i), py = y - 145 * points[i];
+      if (i) g.line(X(i - 1), y - 145 * points[i - 1], mix(X(i - 1), x, k),
+        mix(y - 145 * points[i - 1], py, k), col, 3, .79, 11);
+      g.orb(x, py, 7 + (i === 5 ? 4 : 0), col, k, 16);
+      if (i === 5) g.spark(x, py, 17, c.white, k);
+    }
+  });
+  reveal(g, t, at, 4, 540, 1503, () => g.tag('两种思路示意', 540, 1503, {size:28, col:c.dim}));
+}
+function quote(f) {
+  const { g, t, data, ring: {x} } = f;
+  const { c } = g;
+  const { quote, punch } = data.timeline.byId;
+  g.title('游戏不怕你非，', x, 1106, 96, 1, c.gold, 899, 4);
+  reveal(g, t, quote.at, 1, x, 326, () => g.tag('为什么这么设计', x, 326, {size:32,col:c.pale,track:7}));
+  hitText(g, t, punch.at, x, 1280, () => g.title('怕你退游。', x, 1280, 149, 1, c.gold, 735, 7), 1.22);
+  reveal(g, t, punch.at, 1, x, 1484, () => g.text('少一些极端连黑', x, 1484, {size:43,col:c.white,track:5}));
+}
+function closing(f) {
+  const { g, t, section, ring: {x}, data } = f;
+  const { ctx, c } = g, at = section.at;
+  if (section.id === 'close') {
+    const k = between(t, at, at + 1.15) ** 2, arc = Math.sin(Math.PI * k);
+    g.alpha(.25 * arc, () => {
+      ctx.globalCompositeOperation = 'lighter'; ctx.beginPath();
+      for (const p of data.cloud) {
+        const X = mix(p.x, p.sx, k) - .43 * p.dx * arc;
+        const Y = mix(p.y, p.sy, k) + .62 * p.dy * arc;
+        const size = .8 + p.size * .46 + k * .7;
+        ctx.rect(X, Y, size, size);
+      }
+      g.fill(c.ice);
+    });
+    g.title('你抽卡吃过', x, 1189, 102, 1, c.gold, 850);
+    reveal(g, t, at, 1, x, 1335, () => g.title('几次大保底？', x, 1335, 113, 1, c.gold, 900));
+    reveal(g, t, at, 2, x, 1490, () => g.text('哪一次记得最清楚？', x, 1490, {size:45,col:c.white}));
+    reveal(g, t, at, 3, x, 305, () => g.tag('概率笔记 / 02', x, 305, {size:34,col:c.pale,track:7}));
+  } else {
+    g.title('伪随机', x, 417, 169, 1, c.gold, 860, 22);
+    reveal(g, t, at, 1, x, 1206, () => {
+      g.numeral('50%', 303, 1206, 145, c.gold, 1, 365);
+      g.text('→', x, 1206, {size:78,font:'sans',col:c.ice,blur:19,max:122});
+      g.numeral('30%', 776, 1206, 145, c.rose, 1, 365);
+    });
+    reveal(g, t, at, 2, x, 1321, () => {
+      g.tag('面板概率', 303, 1321, {size:35,col:c.pale,track:5});
+      g.tag('第一刀约', 776, 1321, {size:35,col:c.pale,track:5});
+    });
+    reveal(g, t, at, 3, x, 1497, () => g.title('为什么第一刀更低？', x, 1497, 59));
+    reveal(g, t, at, 4, x, 270, () => g.tag('概率笔记 / 02', x, 270, {size:30,col:c.pale,track:5}));
+  }
+}
+
+function drawSubtitle(g, params, layer) {
+  const { c, ctx } = g;
+  const runs = layer.sub.line.split(/[{}]/);
+  const zoom = i => i % 2 ? layer.keywordScale : 1;
+  g.alpha(layer.a, () => {
+    ctx.font = '500 43px ' + params.fonts.serif;
+    const widths = runs.map((text, i) => ctx.measureText(text).width * zoom(i));
+    const width = widths.reduce((sum, w) => sum + w, 0);
+    ctx.translate(params.width / 2, 1634 + layer.y);
+    ctx.scale(Math.min(1, 930 / width), 1);
+    let x = -width / 2;
+    ctx.textAlign = 'left';
+    ctx.shadowBlur = 15; ctx.shadowColor = '#000000';
+    ctx.strokeStyle = '#05080F'; ctx.lineWidth = 5; ctx.lineJoin = 'round';
+    runs.forEach((text, i) => {
+      if (text) {
+        ctx.save(); ctx.translate(x, 0); ctx.scale(zoom(i), zoom(i));
+        ctx.strokeText(text, 0, 0);
+        ctx.fillStyle = i % 2 ? mixColor(c.white, c.gold, layer.gold) : c.white;
+        ctx.fillText(text, 0, 0); ctx.restore();
+      }
+      x += widths[i];
+    });
+  });
+}
+
+const scenes = {
+  hook: opening, title: opening, players: playerField, misses: playerField,
+  first: mechanism, rise: mechanism, guarantee: mechanism, reset: mechanism,
+  formula: formulaCore, history: formulaCore, sim: chorus, tail: chorus, peak: chorus,
+  full: chorus, mean: chorus, skull, pity, quote, punch: quote, close: closing, poster: closing
+};
+function heroPose(section, t) {
+  const { id, at } = section, d = PARAMS.data;
+  const { x, y, r } = PARAMS.ring;
+  const h = { x, y, r, value:probability(1, d), alpha:1, net:.58, hot:0,
+    dieX:x, dieY:650, dieSize:89, dieAlpha:1, axes:0 };
+  const u = rollProgress(t, at);
+  switch (id) {
+    case 'hook':
+      h.value = mix(.5, h.value, u);
+      h.dieY = mix(753, 690, u); h.dieSize = mix(131, 104, u);
+      break;
+    case 'title':
+      h.y = 807; h.r = 388; h.dieY = h.y; h.dieSize = 156; h.net = .83;
+      break;
+    case 'players': case 'misses':
+      h.value = .5; h.alpha = .44; h.net = .25;
+      h.dieY = 300; h.dieSize = 76;
+      break;
+    case 'rise':
+      h.value = mix(probability(2, d), probability(3, d), rollProgress(t, section.settle - MOTION.standard));
+      break;
+    case 'guarantee': h.value = 1; h.hot = 1; break;
+    case 'formula': case 'history':
+      h.dieY = 298; h.dieSize = 64; h.net = .33;
+      break;
+    case 'sim': case 'tail': case 'peak': case 'full': case 'mean':
+      h.axes = 1; h.dieX = PARAMS.chart.left; h.dieY = PARAMS.chart.base[0];
+      h.dieSize = 4; h.dieAlpha = 0;
+      break;
+    case 'skull':
+      h.value = mix(.25, .085, u); h.r = 332; h.dieY = 1298; h.dieSize = 74;
+      break;
+    case 'pity':
+      h.value = .72; h.alpha = .26; h.dieY = 893; h.dieSize = 40; h.dieAlpha = 0;
+      break;
+    case 'quote': case 'punch':
+      if (id === 'quote') h.value = .904;
+      h.y = h.dieY = 720; h.r = id === 'quote' ? 301 : 268;
+      h.dieSize = id === 'quote' ? 135 : 113;
+      break;
+    case 'close': case 'poster':
+      h.value = .5; h.alpha = id === 'poster' ? .52 : .72;
+      h.y = h.dieY = id === 'poster' ? 801 : 740;
+      h.r = id === 'poster' ? 286 : 320; h.dieSize = 120; h.net = .85;
+      break;
+  }
+  return h;
+}
+function interpolatedHero(t, timeline) {
+  const section = activeSection(t, timeline), change = transitionAt(t, timeline);
+  const h = heroPose(section, t);
+  let rolls = section.k / 8;
+  if (change) {
+    const from = heroPose(change.from, change.start);
+    for (const key of Object.keys(h)) h[key] = mix(from[key], h[key], change.progress);
+    rolls -= 1 - change.progress;
+    h.dieY -= 56 * Math.sin(Math.PI * change.progress);
+  }
+  h.turn = .78 + t * .35 + rolls * Math.PI * .5 + entrance(t, timeline.byId.hook) * Math.PI;
+  h.dieY += Math.sin(t * 1.42) * 7;
+  return h;
+}
+// Each semicircle keeps its endpoints ordered left-to-right as it unfolds into an axis.
+function axisPoint(h, chart, group, u) {
+  const theta = Math.PI * (1 - u);
+  return [mix(h.x + Math.cos(theta) * h.r, mix(chart.left, chart.right, u), h.axes),
+    mix(h.y + (group ? 1 : -1) * Math.sin(theta) * h.r, chart.base[group], h.axes)];
+}
+function drawHero(f, h) {
+  const { g, t, chart, pulse } = f;
+  const { ctx, c } = g;
+  if (h.axes < 1) dial(g, t, h.x, h.y, h.r, h.value, {
+    a:h.alpha * (1 - h.axes), net:h.net, color:mixColor(c.ice, c.rose, h.hot), pulse });
+  if (h.axes === 0) {
+    g.arc(h.x, h.y, h.r, 0, TAU, c.ice, 2.1, h.alpha * .68, 12);
+  } else {
+    for (let group = 0; group < 2; group++) {
+      ctx.beginPath(); ctx.moveTo(...axisPoint(h, chart, group, 0));
+      for (let i = 1; i <= 64; i++) ctx.lineTo(...axisPoint(h, chart, group, i / 64));
+      g.alpha(mix(h.alpha * .68, .68, h.axes), () =>
+        g.stroke(c.ice, mix(2.1, 2, h.axes) + 4 * Math.sin(Math.PI * h.axes), 12 * (1 - h.axes)));
+    }
+  }
+  if (h.dieAlpha > 0) die(g, h.dieX, h.dieY, h.dieSize, h.turn, {a:h.dieAlpha, hot:h.hot});
+}
+function render(ctx, time, data, params = PARAMS, fps = params.fps) {
+  const { timeline } = data;
+  const camera = cameraAt(time, timeline, fps);
+  const { charge, impact } = camera;
+  const t = visualTimeAt(charge.time, timeline);
+  const [{ section }] = sectionLayersAt(t, timeline);
+  const g = frameTools(ctx, params);
+  const hero = interpolatedHero(t, timeline);
+  const f = { g, t, section, d:params.data, data, pulse:impact.wave,
+    ring:params.ring, chart:params.chart };
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  ctx.textBaseline = 'middle'; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.shadowBlur = 0;
+  const ambient = ambientAt(charge.time, .65 * hero.axes);
+  pose(g, { a:1, x:impact.x, y:impact.y, scale:1.012 }, 540, 960, () => background(g, ambient, params, data));
+  pose(g, { ...camera, a:1 }, 540, 1080, () => {
+    drawHero(f, hero);
+    shock(g, impact, 540, section.id === 'punch' ? 1260 : 850, 415, hero.axes ? g.c.ice : g.c.gold);
+    scenes[section.id](f);
+  });
+  const shade = ctx.createLinearGradient(0, 1515, 0, 1830);
+  shade.addColorStop(0, '#05080F00'); shade.addColorStop(.37, '#05080F8A'); shade.addColorStop(1, '#05080F15');
+  ctx.fillStyle = shade; ctx.fillRect(0, 1515, params.width, 315);
+  for (const layer of subtitleLayersAt(charge.time, timeline, fps)) drawSubtitle(g, params, layer);
+  if (charge.shade || impact.flash) {
+    ctx.globalAlpha = impact.flash || charge.shade;
+    ctx.fillStyle = impact.flash ? '#FFF6DC' : '#01040C';
+    ctx.fillRect(0, 0, params.width, params.height);
+  }
+  ctx.restore();
+}
+
+const canvas = document.getElementById('poster');
+const ctx = canvas.getContext('2d', { alpha: false });
+async function startFilm() {
+  // 导出器通过 file:// 打开本页，浏览器在此模式下禁止读取相邻文件。
+  const source = location.protocol === 'file:'
+    ? JSON.parse(document.getElementById('offline-beats').textContent)
+    : readBeatData(await (await fetch('waveform-beats.html')).text());
+  const timeline = makeTimeline(source);
+  const data = prepare(PARAMS, timeline);
+  let preview = !new URLSearchParams(location.search).has('render');
+  window.__seek = t => {
+    preview = false;
+    render(ctx, t, data, PARAMS, PARAMS.exportFps);
+  };
+  render(ctx, 0, data);
+  if (!preview) return;
+  let start, lastFrame = -1;
+  const tick = now => {
+    if (!preview) return;
+    start ??= now;
+    const t = (now - start) / 1000;
+    const frame = frameIndexAt(t, PARAMS.fps);
+    if (frame !== lastFrame) {
+      render(ctx, frame / PARAMS.fps, data);
+      lastFrame = frame;
+    }
+    if (t < timeline.duration) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+startFilm();
+</script>
+</body>
+</html>

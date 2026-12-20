@@ -1,0 +1,206 @@
+name: Render film
+
+"on":
+  workflow_dispatch:
+    inputs:
+      duration:
+        description: Duration in seconds (duration × fps must be a whole number)
+        type: number
+        required: true
+        default: 90
+      fps:
+        description: Frames per second
+        type: number
+        required: true
+        default: 60
+      segments:
+        description: Number of parallel segments (1–256, at most the frame count)
+        type: number
+        required: true
+        default: 12
+      width:
+        description: Viewport width in pixels (even)
+        type: number
+        required: true
+        default: 1080
+      height:
+        description: Viewport height in pixels (even)
+        type: number
+        required: true
+        default: 1920
+
+permissions:
+  contents: read
+
+env:
+  DURATION: ${{ inputs.duration }}
+  FPS: ${{ inputs.fps }}
+  SEGMENTS: ${{ inputs.segments }}
+  WIDTH: ${{ inputs.width }}
+  HEIGHT: ${{ inputs.height }}
+
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      total: ${{ steps.plan.outputs.total }}
+      started: ${{ steps.plan.outputs.started }}
+    steps:
+      - name: Validate inputs and plan segments
+        id: plan
+        shell: python
+        run: |
+          import json
+          import os
+          import time
+          from fractions import Fraction
+
+          started = int(time.time())
+          fps, segments, width, height = (int(os.environ[k]) for k in ("FPS", "SEGMENTS", "WIDTH", "HEIGHT"))
+          if fps < 1 or any(n < 2 or n % 2 for n in (width, height)):
+              raise SystemExit("fps must be positive and both dimensions must be positive even integers")
+          frames = Fraction(os.environ["DURATION"]) * fps
+          if frames < 1 or frames.denominator != 1:
+              raise SystemExit("duration × fps must be a positive integer")
+          total = int(frames)
+          if not 1 <= segments <= min(total, 256):
+              raise SystemExit("segments must be between 1 and min(total frames, 256)")
+          print(f"Rendering {total} frames in {segments} segments at {width}x{height}, {fps} fps")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              print(f"matrix={json.dumps(list(range(segments)))}", file=output)
+              print(f"total={total}", file=output)
+              print(f"started={started}", file=output)
+
+  render:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        segment: ${{ fromJSON(needs.prepare.outputs.matrix) }}
+    env:
+      INDEX: ${{ matrix.segment }}
+      TOTAL: ${{ needs.prepare.outputs.total }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned Playwright
+        id: playwright
+        run: |
+          python -m pip install -r requirements.txt
+          python -c 'from importlib.metadata import version; print("version=" + version("playwright"))' >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-ubuntu-24.04-${{ runner.arch }}-${{ steps.playwright.outputs.version }}
+      - name: Install Chromium, system dependencies and CJK fonts
+        run: |
+          playwright install --with-deps chromium
+          sudo apt-get install -y fonts-noto-cjk
+      - name: Ensure FFmpeg is installed
+        run: &install_ffmpeg |
+          if ! which ffmpeg || ! which ffprobe; then
+            sudo apt-get update
+            sudo apt-get install -y ffmpeg
+          fi
+      - name: Capture and encode segment
+        shell: bash
+        run: |
+          base=$((TOTAL / SEGMENTS))
+          extra=$((TOTAL % SEGMENTS))
+          start=$((INDEX * base + (INDEX < extra ? INDEX : extra)))
+          end=$((start + base + (INDEX < extra ? 1 : 0)))
+          SECONDS=0
+          python render_segment.py --start-frame "$start" --end-frame "$end" \
+            --fps "$FPS" --width "$WIDTH" --height "$HEIGHT" \
+            --html film.html --out "segment-$INDEX.mp4"
+          echo "Segment $INDEX [$start, $end) took ${SECONDS}s" | tee "segment-$INDEX.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: segment-${{ matrix.segment }}
+          path: |
+            segment-${{ matrix.segment }}.mp4
+            segment-${{ matrix.segment }}.txt
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 1
+
+  merge:
+    needs: [prepare, render]
+    runs-on: ubuntu-24.04
+    env:
+      TOTAL: ${{ needs.prepare.outputs.total }}
+      STARTED: ${{ needs.prepare.outputs.started }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: segment-*
+          path: parts
+          merge-multiple: true
+      - name: Ensure FFmpeg is installed
+        run: *install_ffmpeg
+      - name: Concatenate in frame order and check timestamps
+        working-directory: parts
+        shell: python
+        run: |
+          import json
+          import os
+          from pathlib import Path
+          import subprocess
+          import sys
+
+          total = int(os.environ["TOTAL"])
+          fps = os.environ["FPS"]
+          with open("list.txt", "w") as playlist:
+              for i in range(int(os.environ["SEGMENTS"])):
+                  part = Path(f"segment-{i}.mp4")
+                  if not part.is_file() or not part.stat().st_size:
+                      raise SystemExit(f"Missing or empty segment: {part}")
+                  print(part.with_suffix(".txt").read_text().strip(), flush=True)
+                  print(f"file '{part.name}'", file=playlist)
+
+          def merge(*codec_options):
+              result = subprocess.run([
+                  "ffmpeg", "-hide_banner", "-loglevel", "warning", "-nostdin", "-y",
+                  "-f", "concat", "-safe", "1", "-i", "list.txt", "-an",
+                  *codec_options, "-video_track_timescale", fps, "-movie_timescale", fps,
+                  "-movflags", "+faststart", "../final.mp4",
+              ], stderr=subprocess.PIPE, text=True)
+              if result.stderr:
+                  print(result.stderr, file=sys.stderr, end="", flush=True)
+              result.check_returncode()
+              if "non-monoton" in result.stderr.lower():
+                  raise ValueError("FFmpeg reported non-monotonic timestamps")
+              # The MP4 track uses exactly one tick per frame. B-frames reorder PTS.
+              packets = json.loads(subprocess.check_output([
+                  "ffprobe", "-v", "error", "-select_streams", "v:0", "-show_packets",
+                  "-show_entries", "packet=pts,dts", "-of", "json", "../final.mp4",
+              ]))["packets"]
+              if len(packets) != total:
+                  raise ValueError(f"Expected {total} frames, got {len(packets)}")
+              if sorted(p["pts"] for p in packets) != list(range(total)):
+                  raise ValueError("Presentation timestamps have gaps or duplicates")
+              if any(a["dts"] >= b["dts"] for a, b in zip(packets, packets[1:])):
+                  raise ValueError("Non-monotonic decode timestamps")
+
+          try:
+              merge("-c", "copy")
+          except (subprocess.CalledProcessError, ValueError, KeyError) as error:
+              print(f"::warning::Stream copy failed validation ({error}). Re-encoding with fresh timestamps.", flush=True)
+              merge("-vf", f"settb=1/{fps},setpts=N", "-r", fps, "-c:v", "libx264",
+                    "-crf", "18", "-preset", "medium", "-pix_fmt", "yuv420p", "-color_range", "tv")
+          print(f"Verified {total} frames at {fps} fps")
+      - uses: actions/upload-artifact@v4
+        with:
+          name: final
+          path: final.mp4
+          retention-days: 7
+          compression-level: 0
+          if-no-files-found: error
+      - name: Report total wall time
+        if: always()
+        run: echo "Total elapsed time since prepare started = $(( $(date +%s) - STARTED ))s"
