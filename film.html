@@ -1,349 +1,363 @@
 <!doctype html>
-<!--
-设计计划 / 三个弹孔
-夜底 #030916，枪蓝 #0B2950，电光 #138EFF，准星青 #59EAFF，冷白 #ECFAFF，脱靶金 #FFBC38。
-唯一字体得意黑。压满镜内的百分数是读数，斜体大字承担提问和弹痕，短句独占下沿。
-版式取自光学瞄具。弹匣、镜心、落点共用一条竖轴，环外刻度始终依附镜筒，最后每格代表一枪。
-独特原则：金只追踪没打中的部分。镜头沿弹孔推近十分之一扇区，唯一一次爆发留给三个十分之一相乘。
-默认选择自查：不用紫色渐变、玻璃卡片、胶囊、仪表盘拼贴、漂浮装饰。没有粒子或散落淡入，所有变化由瞄准、后坐、变焦驱动。
--->
-<html lang="zh-CN">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>90%命中，为什么连空三枪？</title>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>运气有形状吗？ · 一万颗球的概率实验</title>
 <style>
 @font-face{font-family:Smiley;src:url('./SmileySans-Oblique.ttf') format('truetype');font-display:block}
-html,body{margin:0;height:100%;overflow:hidden;background:#030916}
-body{display:grid;place-items:center}
-canvas{display:block;width:min(100vw,56.25vh);height:auto}
-</style>
-</head>
-<body>
-<canvas width="1080" height="1920" aria-label="90%命中，为什么连空三枪？每枪独立，指定三枪全空的概率是0.1%，一局200枪至少一次三连空的概率约为16.4%。"></canvas>
+*{margin:0;box-sizing:border-box}
+body{background:#01040b;overflow:hidden;user-select:none}
+#film{position:absolute;left:50%;top:50%;width:1920px;height:1080px;overflow:hidden;transform-origin:0 0;touch-action:manipulation;background:#020919;color:#f3faff;font:normal 44px/1.05 Smiley,sans-serif;white-space:nowrap;letter-spacing:.01em;visibility:hidden}
+canvas,.layer{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#edge{background:radial-gradient(ellipse at 50% 49%,transparent 49%,#01041935 79%,#00030d9e 110%)}
+#shade{background:linear-gradient(180deg,#02091afa 0%,#020c20df 16%,transparent 40%)}
+#cover{background:linear-gradient(90deg,#020817 0%,#030b21d9 27%,#020a1d00 61%)}
+#flash{background:radial-gradient(ellipse at 63% 71%,#ffcb67,transparent 68%)}
+#title{position:absolute;left:110px;top:172px;filter:drop-shadow(0 8px 0 #031e54) drop-shadow(0 15px 27px #000b20)}
+#tag{display:flex;align-items:center;gap:24px;letter-spacing:.12em;color:#bdeaff;font-size:39px;margin:0 0 55px 13px}
+.marks{display:inline-block;transform:skew(-17deg);width:12px;height:32px;background:#3476fb;box-shadow:19px 0 #54edff,38px 0 #ffd065;margin-right:36px}
+#tag:after{content:'';width:203px;height:2px;background:linear-gradient(90deg,#62dafe9c,transparent)}
+.big{font-size:268px;letter-spacing:-.015em;line-height:1.04;-webkit-text-stroke:5px;transform-origin:left center}
+.gold{color:#ffcf56}.ice{color:#53efff}
+.big .gold{font-size:1.12em;margin-left:10px}
+.big .gold,.big .ice{background:linear-gradient(#fffedc 2%,#ffd568 43%,#ff9d24 91%);background-clip:text;-webkit-background-clip:text;-webkit-text-fill-color:transparent;-webkit-text-stroke:3px transparent}
+.big .ice{background-image:linear-gradient(#bfffff 4%,#4bf5ff 45%,#048aff 95%)}
+.caption{position:absolute;left:0;top:62px;text-align:center;width:100%;font-size:144px;-webkit-text-stroke:2px;filter:drop-shadow(0 5px 1px #00183e) drop-shadow(0 4px 20px #010613)}
+.sub{font-size:42px;letter-spacing:.06em;color:#bbdeff;margin-top:23px;-webkit-text-stroke:0}
+#cap{font-size:131px}#wait{font-size:126px}
+#note{position:absolute;top:407px;left:1170px;font-size:88px;text-shadow:0 4px 19px #02081c}
+#note:after{content:'';display:block;width:80%;height:88px;border-right:3px solid #ffce5b;border-top:3px solid #ffce5b;transform:skew(31deg);margin:23px 0 0 40px}
+#result{position:absolute;top:412px;left:1338px;font-size:63px;text-shadow:0 4px 20px #051025}
+#result .gold{font-size:88px;display:block;margin-top:19px;-webkit-text-stroke:1px}
+#result:after{content:'';display:block;width:395px;height:4px;background:linear-gradient(90deg,#ffd260,transparent);margin-top:37px}
+#ticks span{position:absolute;font-size:35px;color:#c4e8ff;transform:translate(-50%,0);text-shadow:0 3px 10px #001}
+#ticks .key{font-size:44px;color:#ffd058}
+#axis{position:absolute;top:979px;width:100%;text-align:center;font-size:39px;letter-spacing:.08em;color:#a4d7ff}
+</style></head><body>
+<main id="film" aria-label="运气有形状吗？一万颗球演示正态分布与抽卡保底">
+<canvas id="view" width="1920" height="1080"></canvas>
+<div id="edge" class="layer"></div><div id="shade" class="layer"></div><div id="cover" class="layer"></div>
+<div id="title">
+ <div id="tag"><i class="marks"></i>一万颗球的概率实验</div>
+ <div class="big" id="first">运气有</div>
+ <div class="big" id="question"><span class="ice">形状吗</span><span class="gold">?</span></div>
+</div>
+<div class="caption" id="rain">落下 <span id="counter" class="gold">0</span> 颗球<div class="sub">每颗球，代表一次随机结果</div></div>
+<div class="caption" id="shape">中间多<span class="ice">，两头少</span><div class="sub">离平均值越远，出现的机会越小</div></div>
+<div class="caption" id="bell">这就是<span class="gold">钟形曲面</span><div class="sub">正态分布的三维示意</div></div>
+<div class="caption" id="wait">第一次抽中，<span class="ice">要等多久？</span><div class="sub">换个实验　/　每抽独立，命中率 15%</div></div>
+<div id="note">有人要等<span class="gold">很久</span></div>
+<div class="caption" id="cap">硬保底<span class="gold">截断长尾</span><div class="sub">保底前每抽独立，命中率 15%</div></div>
+<div id="ticks" class="layer"></div><div id="axis">首次命中所需抽数</div>
+<div id="result">前 12 抽都没中<span class="gold">第 13 抽必中</span></div>
+<div id="flash" class="layer"></div>
+</main>
+<audio preload="auto" src="./sfx-3d.wav"></audio>
+<script src="./vendor/three.min.js"></script>
 <script>
-(async function () {
 'use strict';
-const W=1080, H=1920, FPS=60, FRAMES=900, HOLD=828;
-const beats=Array.from({length:7},(_,k)=>Math.round((.46+2.1276*k)*FPS));
-const [OPEN,FIRE,SECOND,SECTOR,BURST,ROLL,END]=beats;
-const shots=[FIRE,SECOND,Math.round((SECOND+SECTOR)/2)];
-const countEnd=END-20;
-const ticks=[...Array.from({length:18},(_,i)=>10*(i+1)),188,194,198,200];
-// Linear feed for 160 rounds, then brake the counter over the final 40.
-function countAt(f){
-  const u=unit((f-ROLL)/(countEnd-ROLL));
-  return u<2/3 ? 240*u : 200-360*(1-u)**2;
+// 20 s / 150 BPM / 24 frames per beat. All animation is sampled in frame space.
+(() => {
+const T=THREE,W=1920,H=1080,FPS=60,END=1200,N=10000;
+const {min,max,sin,cos,exp,sqrt,abs,pow,PI}=Math,TAU=PI*2;
+const clamp=x=>min(1,max(0,x)),mix=(a,b,x)=>a+(b-a)*x;
+const unit=(f,a,b)=>clamp((f-a)/(b-a)),smooth=x=>x*x*(3-2*x);
+const S=(f,a,b)=>smooth(unit(f,a,b)),out=(f,a,b)=>1-(1-unit(f,a,b))**4;
+const hit=(f,at,decay=6)=>f<at?0:exp((at-f)/decay);
+const $=id=>document.getElementById(id);
+const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
+const ice=0x68faff,gold=0xffba32,cream=0xfff4bf,blue=0x147dff;
+let seed=20261221;
+function random(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
+function resize(){ $('film').style.transform='scale('+min(innerWidth/W,innerHeight/H)+') translate(-50%,-50%)' }
+resize();window.addEventListener('resize',resize);
+const renderer=new T.WebGLRenderer({canvas:$('view'),antialias:true,alpha:false,powerPreference:'high-performance',preserveDrawingBuffer:true});
+renderer.setSize(W,H,false);
+const scene=new T.Scene(),camera=new T.PerspectiveCamera(36,W/H,.08,125);
+function attach(parent,obj,x=0,y=0,z=0){parent.add(obj);obj.position.set(x,y,z);return obj}
+function group(parent){return attach(parent,new T.Group())}
+const unlit=(color,opacity=1)=>new T.MeshBasicMaterial({color,transparent:opacity<1,opacity,depthWrite:opacity===1});
+const metal=color=>new T.MeshStandardMaterial({color,metalness:.55,roughness:.26});
+function mesh(g,m,parent,...p){return attach(parent,new T.Mesh(g,m),...p)}
+function box(parent,m,x,y,z,w,h,d){return mesh(new T.BoxGeometry(w,h,d),m,parent,x,y,z)}
+function torus(parent,m,r,t,arc=TAU){return mesh(new T.TorusGeometry(r,t,7,Math.ceil(144*arc/TAU),arc),m,parent)}
+function lamp(color,intensity,x,y,z){attach(scene,new T.DirectionalLight(color,intensity),x,y,z)}
+lamp(0xf4ffff,3.7,-4,8,4);lamp(0x239aff,3,5,2,-4);lamp(0xffcb70,2.1,4,3,4);
+scene.add(new T.HemisphereLight(0xbedfff,0x223f91,1.6));
+const uniforms={opening:{value:1},beat:{value:0},chart:{value:0},lock:{value:0},time:{value:0}};
+const sky=mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({depthTest:false,depthWrite:false,uniforms,
+ vertexShader:'void main(){gl_Position=vec4(position.xy,1.,1.);}',fragmentShader:
+ `uniform float opening,beat;
+ void main(){
+ vec2 p=gl_FragCoord.xy/vec2(1920.,1080.);
+ vec2 q=(p-vec2(.5+.245*opening,.42+.096*opening))*vec2(1.77,1.);
+ float d=length(q);
+ vec3 col=vec3(.007,.022,.066)+vec3(.005,.095,.26)*exp(-2.5*d*d);
+ col+=vec3(.002,.32,.61)*exp(-9.*d*d)*(.85+.24*beat);
+ col+=vec3(.0,.09,.35)*exp(-55.*pow(abs(q.y-q.x*.28),2.))*opening;
+ vec2 s=gl_FragCoord.xy/71.; vec2 i=floor(s);
+ vec2 r=fract(sin(vec2(dot(i,vec2(53.1,13.8)),dot(i,vec2(9.3,27.7))))*4365.8);
+ col+=vec3(.39,.78,1.)*exp(-length(fract(s)-r)*45.)*r.x*(.48+.52*opening);
+ col+=(fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))-.5)/255.;
+ gl_FragColor=vec4(col,1.);}`}),scene);
+sky.frustumCulled=false;sky.renderOrder=-100;
+const floor=mesh(new T.PlaneGeometry(115,115),new T.ShaderMaterial({uniforms,transparent:true,depthWrite:false,
+ vertexShader:`varying vec2 p;void main(){vec4 w=modelMatrix*vec4(position,1.);p=w.xz;gl_Position=projectionMatrix*viewMatrix*w;}`,
+ fragmentShader:`varying vec2 p;uniform float beat,chart,time,lock;
+ float stroke(float x,float w){return 1.-smoothstep(w,w+max(.001,fwidth(x)),abs(x));}
+ void main(){
+ float d=length(p);
+ vec2 q=abs(fract(p+.5)-.5)/max(fwidth(p),vec2(.001));
+ float line=1.-smoothstep(.0,1.2,min(q.x,q.y));
+ float rings=stroke(fract(d*.5+.5)-.5,.001);
+ float light=exp(-.032*d*d);
+ vec3 c=vec3(.009,.038,.11)+light*vec3(.005,.11,.26);
+ c+=vec3(.01,.2,.4)*(.26*line+.28*rings*(1.-chart))*(1.-smoothstep(7.,21.,d));
+ c+=vec3(.0,.36,.8)*exp(-.54*abs(d-5.7))*(1.-chart)*(.46+.09*beat);
+ c+=vec3(.04,.58,.96)*stroke(d-6.9,.007)*(1.-chart);
+ c+=vec3(.0,.24,.55)*exp(-1.9*abs(p.y-1.7))*chart;
+ c+=vec3(.95,.42,.05)*exp(-1.4*abs(p.x-1.95)-1.5*abs(p.y-1.7))*lock;
+ c*=1.-.78*mix(1.-smoothstep(2.,6.7,d),1.-smoothstep(1.46,1.85,abs(p.y)),chart);
+ gl_FragColor=vec4(c,(1.-smoothstep(9.,28.,d))*smoothstep(107.,145.,time));}`}),scene,0,-.013,0);
+floor.rotation.x=-PI/2;floor.renderOrder=-5;
+function flare(parent,color,size,x=0,y=0,z=0,streak=1){
+ const mat=new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+ uniforms:{tint:{value:new T.Color(color)},gain:{value:1},size:{value:new T.Vector2(size,size*streak)}},
+ vertexShader:`uniform vec2 size;varying vec2 v;void main(){v=position.xy*2.;vec4 p=modelViewMatrix*vec4(0.,0.,0.,1.);p.xy+=size*position.xy*length(modelMatrix[0].xyz);gl_Position=projectionMatrix*p;}`,
+ fragmentShader:`varying vec2 v;uniform vec3 tint;uniform float gain;void main(){float d=length(v);gl_FragColor=vec4(tint,gain*pow(max(0.,1.-d),3.));}`});
+ const obj=mesh(new T.PlaneGeometry(),mat,parent,x,y,z);obj.frustumCulled=false;obj.renderOrder=8;return obj;
 }
-const countFrames=Array.from({length:201},(_,n)=>{
-  let f=ROLL;
-  while (f<countEnd && countAt(f)<n-1e-8) f++;
-  return f;
+const gain=(obj,x)=>obj.material.uniforms.gain.value=x;
+// View-dependent studio reflections on solid sphere geometry. Palette in display RGB.
+const lacquer=new T.ShaderMaterial({uniforms,vertexShader:`
+ varying vec3 n,v,tint;
+ void main(){
+ vec4 p=vec4(position,1.);tint=vec3(1.,.57,.048);
+ #ifdef USE_INSTANCING
+ p=instanceMatrix*p;
+ tint=instanceColor;
+ #endif
+ vec4 eye=modelViewMatrix*p;v=-eye.xyz;n=normalMatrix*normal;gl_Position=projectionMatrix*eye;
+ }`,fragmentShader:`
+ varying vec3 n,v,tint;
+ uniform float beat;
+ void main(){
+ vec3 N=normalize(n),V=normalize(v);
+ float edge=1.-max(dot(N,V),0.);
+ vec3 R=reflect(-V,N);
+ float top=max(0.,dot(N,normalize(vec3(-.42,.73,.46))));
+ float low=exp(-8.*abs(R.y+.73));
+ vec3 base=tint*(.27+.79*top+.43*low+.06*beat);
+ base+=tint*tint*.23;
+ base+=mix(tint,vec3(1.),.48)*pow(edge,2.)*.91;
+ float spec=max(0.,dot(R,normalize(vec3(-.62,.68,.42))));
+ base+=vec3(1.,.99,.93)*(.28*pow(spec,8.)+.92*pow(spec,72.));
+ base+=vec3(.68,.85,1.)*smoothstep(.94,.98,R.x)*.42;
+ gl_FragColor=vec4(base,1.);
+ }`});
+const hero=group(scene),body=group(hero),armillary=group(hero);
+mesh(new T.SphereGeometry(1,96,64),lacquer,body);
+// Four-point inlay projected onto the spherical shell.
+const facets=[];
+function jewel(x,y){return [x,y,sqrt(1-x*x-y*y)+.014]}
+for(let j=0;j<8;j++){
+ const a=j*PI/4,b=a+PI/4,r=j%2?.17:.68,s=j%2?.68:.17;
+ const point=(u,v)=>jewel(mix(r*sin(a),s*sin(b),v)*u,mix(r*cos(a),s*cos(b),v)*u);
+ for(let k=0;k<12;k++)for(let l=0;l<8;l++){
+  const u=k/12,h=(k+1)/12,v=l/8,w=(l+1)/8;
+  facets.push(...point(u,v),...point(u,w),...point(h,w),...point(h,w),...point(h,v),...point(u,v));
+ }
+}
+const starGeo=new T.BufferGeometry();starGeo.setAttribute('position',new T.Float32BufferAttribute(facets,3));
+const inlay=unlit(0xfff8cd);inlay.side=T.DoubleSide;mesh(starGeo,inlay,body);
+for(const r of [.73,.759])torus(body,unlit(cream),r,.006).position.z=sqrt(1-r*r)+.008;
+flare(hero,0xff9a16,6);flare(hero,cream,1.9,-.43,.55,.81,.07);
+const orbits=[];
+for(let j=0;j<3;j++){
+ const orbit=group(armillary),r=1.46+j*.34;orbits.push(orbit);
+ torus(orbit,unlit(j===1?gold:ice,.66),r,.009);
+ torus(orbit,unlit(j===1?cream:ice),r,.019,1.05);
+ for(let i=0;i<10;i++){
+  const a=TAU*i/10,rad=i%5===0?.127:(i%2?.043:.069);
+  mesh(new T.SphereGeometry(rad,20,14),i%5===0?lacquer:metal(i%2?blue:ice),orbit,r*cos(a),r*sin(a),0);
+ }
+}
+const dial=group(armillary);dial.position.z=-.35;
+for(const r of [2.29,2.36,2.72,3.04])torus(dial,unlit(ice,.25),r,.004);
+const marks=new T.InstancedMesh(new T.BoxGeometry(1,1,1),unlit(ice,.65),120);dial.add(marks);
+const scratch=new T.Object3D();
+for(let i=0;i<120;i++){
+ const a=i*PI/60;scratch.position.set(-2.48*sin(a),2.48*cos(a),0);scratch.rotation.z=a;
+ scratch.scale.set(i%10?.009:.023,i%10?.05:.17,.01);scratch.updateMatrix();marks.setMatrixAt(i,scratch.matrix);
+}
+// Allocate the 10,000 highest Gaussian density / layer thresholds. Every stack
+// has a solid base. The boundary between layers is at a half-ball increment.
+const D=.202,SX=2.11,SZ=1.45,slots=[];
+for(let i=-31;i<=31;i++)for(let j=-21;j<=21;j++){
+ const x=i*D,z=j*D,r2=(x/SX)**2+(z/SZ)**2,density=exp(-r2/2);
+ for(let h=0;h<26 && (h+.5)<26*density;h++){
+  slots.push({x,y:(h+.5)*D,z,h,density,key:(h+.5)/density});
+ }
+}
+slots.sort((a,b)=>a.key-b.key);slots.length=N;
+const peak=slots[N-1].key*D;
+for(const b of slots){
+ b.luck=random();b.j=random();b.drift=random()-.5;
+ // A stack shares a phase, so the lower slots are filled first.
+ b.order=(b.h+.5)*D/(peak*b.density+.5*D);
+}
+slots.sort((a,b)=>a.order-b.order);
+const bins=Array.from({length:21},(_,k)=>Math.round(N*.85**k)-Math.round(N*.85**(k+1)));
+const CAP=12,DX=.8,R=.16,X=k=>(k-10)*DX,gateX=X(CAP)+DX/2;
+function cell(k,i){
+ const h=Math.floor(i/60),s=i%60;
+ return V(X(k)+(s%4-1.5)*R,(h+.5)*R,(7-Math.floor(s/4))*R);
+}
+// Keep the remaining draws off-axis until they are recalled into draw 13.
+const sorted=slots.slice().sort((a,b)=>a.x-b.x||a.z-b.z||a.y-b.y);
+let cursor=0,tail=0;
+for(let k=0;cursor<N;k++){
+ const count=k<21?bins[k]:N-cursor;
+ for(let j=0;j<count;j++){
+  const b=sorted[cursor++];b.k=k;b.pos=cell(k,j);
+  if(k>20)b.pos.x+=4+b.j*4;
+  if(k>=CAP){b.final=cell(CAP,tail++);b.returnAt=950+50*(tail/N/.1422)}
+ }
+}
+slots.forEach((b,i)=>{
+ b.land=i===0?192:192+240*pow(i/(N-1),.82);
+ b.flight=43+13*b.j;
 });
-const tickFrames=ticks.map(n=>countFrames[n]);
-const C={night:'#030916',steel:'#0B2950',blue:'#138EFF',ice:'#59EAFF',white:'#ECFAFF',gold:'#FFBC38'};
-const ctx=document.querySelector('canvas').getContext('2d',{alpha:false});
-const TAU=Math.PI*2, UP=-Math.PI/2, X=W/2, Y=863;
-function unit(x){return Math.min(1,Math.max(0,x));}
-const mix=(a,b,u)=>a+(b-a)*u;
-function ease(f,a,b){const u=unit((f-a)/(b-a));return u*u*u*(10+u*(6*u-15));}
-function kick(f,start,length){
-  const u=(f-start)/length;
-  return u<0||u>=1?0:Math.cos(8*u)*(1-u)**4;
-}
-const alpha=(c,a)=>c+Math.round(unit(a)*255).toString(16).padStart(2,'0');
-const polar=(r,a)=>[r*Math.cos(a),r*Math.sin(a)];
-function paint(stops,g){for(const [p,c] of stops)g.addColorStop(p,c);return g;}
-const vertical=(a,b,stops)=>paint(stops,ctx.createLinearGradient(0,a,0,b));
-function light(x,y,r,color,intensity){
-  ctx.fillStyle=paint([[0,alpha(color,intensity)],[.4,alpha(color,intensity*.44)],[1,alpha(color,0)]],ctx.createRadialGradient(x,y,0,x,y,r));
-  ctx.fillRect(x-r,y-r,r*2,r*2);
-}
-function path(points,close=true){
-  const p=new Path2D(); p.moveTo(...points[0]);
-  for(let i=1;i<points.length;i++)p.lineTo(...points[i]);
-  if(close)p.closePath();return p;
-}
-function arc(r,a=0,b=TAU){const p=new Path2D();p.arc(0,0,r,a,b);return p;}
-function draw(p,color,width=0,blur=0,glow=color){
-  if(blur){ctx.shadowColor=glow;ctx.shadowBlur=blur;}
-  if(width){ctx.lineWidth=width;ctx.strokeStyle=color;ctx.stroke(p);}
-  else{ctx.fillStyle=color;ctx.fill(p);}
-  if(blur)ctx.shadowBlur=0;
-}
-const line=(a,b,c,w=2,blur=0)=>draw(path([a,b],false),c,w,blur);
-const font=size=>size+'px Smiley';
-// Optical centres from the font's cap heights (digits 818/1000, Han ~960/1000).
-function label(s,x,y,size,color,max=920,halo=null){
-  ctx.save(); ctx.translate(x,y);ctx.font=font(size);ctx.textAlign='center';
-  const width=ctx.measureText(s).width;
-  ctx.scale(Math.min(1,max/width),1);
-  if(halo){ctx.shadowColor=halo;ctx.shadowBlur=size*.085;}
-  ctx.fillStyle=color;ctx.fillText(s,0,size*(/[一-龥]/.test(s)?.403:.37));ctx.restore();
-}
-function readout(s,x,y,size,max,gold=false){
-  ctx.save();ctx.translate(x,y);
-  const base=gold?C.gold:C.ice;
-  const enamel=vertical(-size*.42,size*.43,[[0,C.white],[.32,gold?'#FFE6A4':C.white],[.86,base],[1,gold?C.gold:C.ice]]);
-  label(s,0,5,size,gold?alpha(C.gold,.36):C.blue,max);
-  label(s,0,0,size,enamel,max,alpha(gold?C.gold:C.blue,.52));ctx.restore();
-}
-// Machined bezel. The four jaws travel on the same axes as the crosshair.
-function bezel(f,r,lock,charge){
-  const top=UP+.26*(1-lock)+.014*Math.sin(f/45);
-  const metal=vertical(-r,r,[[0,C.ice],[.12,C.blue],[.44,C.steel],[.7,C.blue],[1,C.ice]]);
-  draw(arc(r+22),alpha(C.blue,.22),2);
-  draw(arc(r),C.night,34);draw(arc(r),metal,27,19,C.blue);
-  draw(arc(r),C.steel,22);draw(arc(r-6),C.night,7);
-  for(let i=0;i<4;i++){
-    const a=top+i*TAU/4;
-    draw(arc(r+4,a+.094,a+.48),C.ice,6,12,C.ice);
-    draw(arc(r+4,a+.51,a+1.44),alpha(C.blue,.77),5);
-    draw(arc(r-22,a+.21,a+1.36),alpha(C.ice,.43),1.8);
+const gems=new T.InstancedMesh(new T.SphereGeometry(1,12,9),lacquer,N);
+gems.frustumCulled=false;scene.add(gems);gems.instanceMatrix.setUsage(T.DynamicDrawUsage);
+const buffer=gems.instanceMatrix.array;
+gems.instanceColor=new T.InstancedBufferAttribute(new Float32Array(N*3),3).setUsage(T.DynamicDrawUsage);
+const colors=gems.instanceColor.array;
+function balls(f){
+ let count=0;const sweep=mix(-6.2,6.2,S(f,456,600));
+ for(let i=0;i<N;i++){
+  const b=slots[i],age=f-b.land;
+  if(age>=0)count++;
+  let x=b.x,y=b.y,z=b.z,r=.498*D;
+  let warm=i===0||b.luck<.026?1:0,light=.32+.68*b.density;
+  if(f<444){
+   if(i===0&&age<0 || age < -b.flight){buffer[16*i+12]=0;buffer[16*i+13]=40;buffer[16*i+14]=0;continue}
+   const p=unit(age,-b.flight,0),t=1-p;
+   x+=t*(b.drift*2.1+.62);z+=t*(b.luck-.5)*1.7;
+   y+=12*(1-p*p)+.13*sin(PI*unit(age,0,10));
+   light+=.36*hit(age,0,4)+.23*S(-age,0,12);
+  } else if(f<710){
+   light+=.53*exp(-6*(x-sweep)**2);
+  } else {
+   const m=S(f,710+2*b.k,753+2*b.k),q=b.pos;
+   x=mix(x,q.x,m);y=mix(y,q.y,m)+sin(PI*m)*(.43+b.j*1.12);z=mix(z,q.z,m);
+   r=mix(r,R*.495,m);warm=mix(warm,b.k>=CAP?S(f,794+2*b.k,816+2*b.k):0,m);
+   light=mix(light,.32+.55*q.y/4+.21*b.luck,m);
+   if(b.k>CAP && f>=950){
+    const a=S(f,b.returnAt,b.returnAt+28);
+    // A gold stream vaults the blade, then drops into the waiting column.
+    x=mix(x,b.final.x,a);z=mix(z,b.final.z,a);
+    y=mix(y,b.final.y,a)+sin(PI*a)*(2.45+b.j*.61);
+    light+=.49*sin(PI*a);
+   }
   }
-  const marks=new Path2D();
-  for(let j=0;j<120;j++){
-    if(j%30===0)continue;
-    const a=UP+j*TAU/120;
-    marks.moveTo(...polar(r+25,a));marks.lineTo(...polar(r+(j%5?34:48),a));
-  }
-  draw(marks,alpha(C.ice,.6),2.4);
-  for(let i=0;i<4;i++){
-    const a=UP+i*TAU/4, pos=(d,x)=>[Math.cos(a)*d-Math.sin(a)*x,Math.sin(a)*d+Math.cos(a)*x];
-    const d=r-46+charge*24;
-    const jaw=path([pos(d,0),pos(d+32,-23),pos(r+51,-23),pos(r+60,-13),pos(r+60,13),pos(r+51,23),pos(d+32,23)]);
-    draw(jaw,C.night);draw(jaw,C.ice,3,9,C.blue);
-    draw(path([pos(d+9,0),pos(d+35,-16),pos(d+35,16)]),C.ice,0,16,C.ice);
-    line(pos(d+40,0),pos(r+47,0),C.white,6);
-    line(pos(r+70,0),pos(r+102,0),C.ice,3);
-  }
+  const j=i*16;buffer[j]=buffer[j+5]=buffer[j+10]=r;
+  buffer[j+12]=x;buffer[j+13]=y;buffer[j+14]=z;
+  const a=i*3,c=light*(.81+.23*b.j);
+  colors[a]=mix(.026+.065*c,1,warm);colors[a+1]=mix(.19+.71*c,.45+.29*c,warm);colors[a+2]=mix(.78+.25*c,.035+.11*c,warm);
+ }
+ gems.visible=f>=136;gems.instanceMatrix.needsUpdate=true;gems.instanceColor.needsUpdate=true;
+ return count;
 }
-function chamber(f){
-  // Three tapered rounds, with a rim and an extractor groove.
-  for(let i=0;i<3;i++){
-    ctx.save();ctx.translate((i-1)*57,0);
-    const spent=f>=shots[i];
-    const bullet=path([[-15,29],[-15,-9],[-10,-16],[-8,-33],[-3,-43],[3,-43],[8,-33],[10,-16],[15,-9],[15,29]]);
-    if(!spent)draw(bullet,vertical(-42,29,[[0,C.white],[.55,C.ice],[1,C.blue]]),0,15,C.blue);
-    draw(bullet,spent?C.gold:C.ice,3);
-    line([-17,37],[17,37],spent?C.gold:C.white,7);
-    line([-12,-10],[12,-10],spent?C.gold:C.night,3);
-    if(spent)line([-20,21],[20,-19],C.gold,6,10);
-    ctx.restore();
-  }
+// Raised meridians follow the same Gaussian as the solid sphere packing.
+const cage=group(scene),ribs=[];
+const ridge=(x,z)=>peak*exp(-.5*((x/SX)**2+(z/SZ)**2))+.16;
+for(let j=-4;j<=4;j++){
+ const z=j*.62,path=[];
+ for(let i=0;i<=144;i++){
+  const x=6.2*(i/72-1);path.push(V(x,ridge(x,z),z));
+ }
+ const geom=new T.TubeGeometry(new T.CatmullRomCurve3(path),144,j?.012:.039,6,false);
+ const wire=mesh(geom,unlit(j?ice:gold,.9),cage);ribs.push(wire);
 }
-function target(f,lock,fold){
-  const k=lock*(1-fold);if(k<=0)return;
-  ctx.save();ctx.scale(k,k);
-  draw(arc(212),vertical(-212,212,[[0,alpha(C.blue,.51)],[.48,alpha(C.blue,.09)],[1,alpha(C.blue,.36)]]));
-  draw(arc(212),C.ice,9,20,C.blue);
-  draw(arc(186),alpha(C.ice,.48),2);
-  draw(arc(141),alpha(C.ice,.75),15,13,C.blue);
-  draw(arc(77),C.ice,5,15,C.blue);
-  draw(arc(37),C.ice,0,28,C.ice);draw(arc(17),C.white);
-  // The sight returns to dead centre before each shot. Only the tracer deviates.
-  const recoil=shots.reduce((v,s)=>v+kick(f,s,25),0);
-  const drift=shots.reduce((v,s)=>v+ease(f,s+17,s+49)*(1-ease(f,s+49,s+61)),0);
-  ctx.translate(13*recoil+drift*12*Math.cos(f/18),-31*recoil+drift*9*Math.sin(f/16));
-  for(let i=0;i<4;i++){
-    const a=i*TAU/4;
-    line(polar(48,a),polar(337,a),C.night,9);
-    line(polar(48,a),polar(337,a),C.white,3);
-    line(polar(270,a),polar(347,a),C.ice,11,12);
-    for(let j=1;j<=5;j++){
-      const b=polar(76+24*j,a),v=polar(j===3?15:8,a+TAU/4);
-      line([b[0]-v[0],b[1]-v[1]],[b[0]+v[0],b[1]+v[1]],C.white,3);
-    }
-  }
-  ctx.restore();
+const tracer=mesh(new T.SphereGeometry(.106,24,16),unlit(cream),cage);
+const gleam=flare(tracer,gold,2.8),beam=flare(tracer,cream,4,0,0,0,.055);
+function contour(f){
+ cage.visible=f>=456&&f<735;
+ const fade=1-S(f,691,735);
+ ribs.forEach((obj,i)=>{
+  const n=abs(i-4),a=S(f,456+n*10,600+n*10);
+  obj.geometry.setDrawRange(0,36*Math.floor(144*a));obj.material.opacity=fade*(n?.4:1);
+ });
+ const x=mix(-6.2,6.2,S(f,456,600));tracer.position.set(x,ridge(x,0),0);
+ tracer.scale.setScalar((1-S(f,598,608))*(1+.64*hit(f,528,8)));
+ gain(gleam,1+hit(f,528));gain(beam,1.4+hit(f,528));
 }
-function misses(f,fold){
-  if(fold>=1)return;
-  shots.forEach((start,i)=>{
-    const age=f-start;if(age< -6)return;
-    const angle=[-.65,-2.69,.97][i];
-    const a=mix(angle,UP+(i-1)*.21,fold);
-    const r=mix([255,271,254][i],312,fold);
-    const [x,y]=polar(r,a),v=polar(1,angle+(i===1?1:-1)*TAU/4);
-    const pos=(along,across)=>[x+along*v[0]-across*v[1],y+along*v[1]+across*v[0]];
-    // Tapered, tangent trajectory. Even the closest pass clears the 212px plate.
-    if(age<21){
-      const tail=-840*(1-ease(age,0,21)), head=-840*(1-ease(age,-6,0));
-      const w=12*(1-ease(age,1,21));
-      draw(path([pos(tail,0),pos(head,-w),pos(head,w)]),C.gold,0,23,C.gold);
-      line(pos(mix(tail,head,.28),0),pos(head,0),C.white,4);
-    }
-    if(age<0)return;
-    ctx.save();ctx.translate(x,y);
-    const size=(1+.20*kick(age,0,16))*(1-.51*fold);ctx.scale(size,size);
-    light(0,0,90,C.gold,.39);
-    draw(arc(30),C.night);draw(arc(30),C.gold,6,22,C.gold);
-    for(const sign of [-1,1])line([-13,-13*sign],[13,13*sign],C.gold,8,7);
-    ctx.restore();
-  });
+// Machined gold gate, perpendicular to the x axis. Both rails span the depth of the bins.
+const gate=group(scene),brass=metal(0xffa21e),carbon=metal(0x112341),trim=unlit(gold),hot=unlit(cream);
+const blade=box(gate,unlit(gold,.19),0,1.91,0,.048,3.74,3.02);
+for(const side of [-1,1]){
+ const z=side*1.46;
+ box(gate,carbon,0,1.97,z,.138,3.94,.155);
+ box(gate,brass,0,2,z,.118,3.97,.17);
+ box(gate,hot,0,1.98,z+side*.09,.044,3.92,.012);
+ for(let i=0;i<12;i++)box(gate,trim,-.062,.15+i*.317,z,.02,.032,.17);
+ for(const y of [.17,3.84])box(gate,brass,0,y,z,.18,.245,.26);
 }
-function tally(f){
-  for(let i=0;i<3;i++){
-    const x=X+217*(i-1),y=1458,age=f-shots[i];
-    if(age>=0){
-      ctx.save();ctx.translate(x,y);const s=1+.36*kick(age,0,16);ctx.scale(s,s);
-      label('空',0,0,152,C.gold,157,C.gold);ctx.restore();
-    }else line([x-49,y+47],[x+49,y+47],alpha(C.ice,.57),7);
-    if(i<2)line([x+88,y+56],[x+129,y-56],C.ice,6);
-  }
+for(const y of [.085,3.84]){
+ box(gate,brass,0,y,0,.15,.17,3.16);
+ box(gate,hot,0,y,0,.164,.047,3.19);
 }
-// Keep the sector's angle at exactly 36 degrees during the macro shot.
-function probability(f,fold){
-  const macro=ease(f,SECTOR+26,SECTOR+70)*(1-ease(f,BURST-14,BURST));
-  const squeeze=ease(f,BURST-10,BURST);
-  const frac=mix(.1,.001,squeeze);
-  const scale=1+1.53*macro, width=65*fold;
-  ctx.save();ctx.clip(arc(370));ctx.translate(0,312*(scale-1)+61*macro);ctx.scale(scale,scale);
-  if(width>0){
-    const left=UP-Math.PI*frac,right=UP+Math.PI*frac;
-    draw(arc(312,right,left+TAU),C.blue,width,21,C.blue);
-    draw(arc(312,right,left+TAU),C.ice,width*.78);
-    draw(arc(312,right,left+TAU),C.white,2);
-    draw(arc(312,left,right),C.gold,width,27,C.gold);
-    draw(arc(312,left,right),C.white,2);
-    if(frac>.01)for(const a of [left,right])line(polar(277,a),polar(347,a),C.night,4);
-    for(let i=1;i<10;i++){
-      const a=right+(TAU-2*Math.PI*frac)*i/9;
-      line(polar(280,a),polar(343,a),alpha(C.night,.66*(1-squeeze)),3);
-    }
-  }
-  ctx.restore();
-  if(f>=SECTOR+16&&f<BURST){
-    readout('10%',0,0,243+58*macro,500,true);
-    label('空枪',0,157+16*macro,81,C.white);
-  }
-  if(f>=BURST){
-    const age=f-BURST,shock=1-ease(age,0,28);
-    if(shock>0){
-      light(0,0,720,C.gold,shock*.57);
-      draw(arc(182+580*(1-shock)),alpha(C.gold,shock),33*shock,39,C.gold);
-    }
-    // Minimum-size pointer locates the actual 1.96px arc without widening it.
-    draw(path([[-13,-263],[0,-280],[13,-263]]),C.gold,0,10,C.gold);
-    readout('0.1%',0,0,262*(1+.22*kick(age,0,29)),510,true);
-  }
+for(let i=-4;i<=4;i++)box(gate,unlit(0xffe38d,.58),0,1.96,i*.31,.062,3.64,.023);
+const slam=flare(gate,gold,6,0,.08,1.65),spark=flare(gate,cream,15,0,.08,1.66,.055);
+const shock=torus(scene,unlit(gold,.9),1,.012);shock.rotation.x=-PI/2;shock.position.set(gateX,.02,0);
+const rule=group(scene),ticks=[];
+box(rule,unlit(ice),0,.02,1.59,17.3,.021,.023);
+for(let k=0;k<21;k++){
+ const tick=box(rule,unlit(k===CAP?gold:ice),X(k),.02,1.68,.024,.025,.17);
+ const el=document.createElement('span');el.textContent=k===20?'21…':String(k+1);$('ticks').appendChild(el);
+ ticks.push({tick,el});
 }
-function counter(f){
-  const n=countAt(f), k=Math.floor(n+1e-8);
-  // Cut the probability ring into 200 ticks and fuse them again at the last lock.
-  const fuse=ease(f,END-17,END), split=ease(f,ROLL-14,ROLL);
-  if(fuse>0)draw(arc(313),C.ice,62*fuse,16,C.blue);
-  const empty=new Path2D(),full=new Path2D();
-  for(let i=0;i<200;i++){
-    const p=i<k?full:empty,a=UP+i*TAU/200;
-    p.moveTo(...polar(mix(i%10===0?269:287,282,fuse),a));p.lineTo(...polar(344,a));
-  }
-  if(k<200&&split>0)draw(empty,C.steel,6*split);
-  if(k>0&&fuse<1)draw(full,C.ice,6,11,C.blue);
-  if(f<ROLL)return;
-  if(f<END){
-    const w=106, h=209;
-    ctx.save();ctx.beginPath();ctx.rect(-195,-147,390,235);ctx.clip();
-    for(let j=0;j<3;j++){
-      const divisor=10**j, digit=Math.floor(k/divisor)%10;
-      // Move the next cylinder only at carry, including the final 199 to 200.
-      const travel=unit(n-(Math.floor(k/divisor)+1)*divisor+1);
-      for(let row=0;row<=(travel>0?1:0);row++){
-        label(String((digit+row)%10),w*(1-j),-32+(row-travel)*h,217,C.white,w,C.blue);
-      }
-    }
-    ctx.restore();label('枪',0,155,91,C.ice);
-  }else{
-    const u=ease(f,END,END+23);
-    // Surviving sequences end with zero, one or two misses respectively.
-    let a=1,b=0,c=0;
-    for(let i=0;i<200;i++) [a,b,c]=[.9*(a+b+c),.1*a,.1*b];
-    const part=1-a-b-c;
-    draw(arc(313,UP,UP+TAU*part),C.gold,62,18,C.gold);
-    draw(arc(313,UP,UP+TAU*part),C.white,3);
-    readout('16.4%',0,0,219+9*u,510,true);
-    label('一局 200 枪',0,-153,54,C.white);
-    label('至少一次三连空',0,149,55,C.white);
-  }
+function hardware(f){
+ gate.visible=f>=906;
+ const impact=hit(f,936,8),recall=S(f,943,966);
+ gate.position.set(gateX,12*(1-unit(f,906,936)**2)+.09*impact*abs(sin((f-936)*.46)),0);
+ gate.scale.y=1-.79*recall+.79*S(f,1026,1055);
+ gain(slam,.39+impact*3);gain(spark,impact*3.4);
+ shock.visible=f>=936&&f<977;shock.material.opacity=impact;
+ shock.scale.setScalar(.21+out(f,936,978)*5.6);
+ rule.visible=f>=745;
+ const reveal=S(f,745,790),fold=S(f,973,1029);
+ rule.children[0].scale.x=reveal*(1-.355*fold);rule.children[0].position.x=-3.07*fold;
+ for(let k=0;k<ticks.length;k++){
+  const {tick,el}=ticks[k],alpha=reveal*(k>CAP?1-fold:1);
+  tick.scale.setScalar(alpha);el.style.opacity=alpha;
+  const p=V(X(k),0,1.82).project(camera);
+  el.style.left=(p.x+1)*960+'px';el.style.top=(1-p.y)*540+10+'px';
+  el.className=k===CAP&&f>=827?'key':'';
+ }
 }
-function optics(f,lock,fold){
-  const pressure=ease(f,0,OPEN-5),reveal=ease(f,OPEN-6,OPEN+9);
-  const kickback=shots.reduce((v,s)=>v+kick(f,s,24),0);
-  const jolt=kick(f,BURST,31);
-  const r=352-18*pressure+78*reveal+14*kick(f,OPEN,29)+9*kickback+21*jolt;
-  ctx.save();ctx.translate(X+7*kickback,Y-12*kickback);
-  // Optical coatings and long engraved alignment marks behind the moving barrel.
-  light(0,0,820,C.blue,.24);
-  for(const radius of [491,505,572,690,716])draw(arc(radius),alpha(C.blue,.19),2);
-  for(let i=0;i<4;i++){
-    const a=TAU*(i+.5)/4;
-    line(polar(439,a),polar(720,a),alpha(C.blue,.24),2);
-    line(polar(503,a),polar(537,a),C.blue,5);
-  }
-  const lens=paint([[0,C.night],[.58,C.night],[.9,C.steel],[1,C.blue]],ctx.createRadialGradient(0,0,0,0,0,r));
-  draw(arc(r),lens,0,52,C.blue);
-  bezel(f,r,lock,kickback);
-  target(f,lock,fold);
-  if(lock<1){
-    ctx.save();const open=1-lock;
-    if(lock>0){
-      const iris=arc(385*open);
-      ctx.clip(iris);draw(iris,C.night);draw(iris,C.ice,6,12,C.blue);
-    }
-    ctx.scale(open,open);
-    readout('90%',0,-54,290+84*reveal+19*kick(f,OPEN,24),478+145*reveal);
-    label('命中',0,136+29*reveal,99,C.white,280,C.blue);
-    for(const sign of [-1,1])line([sign*112,136+29*reveal],[sign*(166+36*reveal),136+29*reveal],C.ice,4,11);
-    ctx.restore();
-  }
-  if(f>=SECTOR&&f<ROLL)probability(f,fold);
-  misses(f,fold);
-  if(f>=ROLL-14)counter(f);
-  ctx.restore();
+// Orbit around the pile, then align the horizontal histogram with the front rail.
+function cameraAt(f,beat){
+ const open=S(f,99,151),chart=S(f,696,787),push=S(f,935,1134);
+ const orbit=S(f,148,656),angle=mix(-1.31+1.75*orbit,-.065-.092*push,chart)*open;
+ const tilt=mix(.5-.34*S(f,260,540)+.11*S(f,550,709),.23-.045*push,chart)*open;
+ const range=mix(9.65-.41*S(f,0,103),mix(15.8-3.6*S(f,218,430)+1.9*S(f,465,625),17.85-.48*push,chart),open);
+ const d=range*(1-.014*beat-.027*hit(f,936,9));
+ const shake=hit(f,936,8),x=-.4*push+.075*shake*cos(f*2.4);
+ const y=mix(3,mix(1.65+1.33*S(f,225,429),2.78,chart),open)+.19*shake*sin(f*1.56);
+ camera.position.set(x+d*cos(tilt)*sin(angle),y+d*sin(tilt),d*cos(tilt)*cos(angle));
+ camera.lookAt(x,y,0);camera.updateMatrixWorld();
 }
-function copy(f){
-  if(f<SECTOR){
-    ctx.save();ctx.translate(X,264-77*ease(f,FIRE-29,FIRE-6));chamber(f);ctx.restore();
-    if(f<FIRE){
-      label('为什么连空三枪？',X+14,1480,142,C.white,914,C.blue);
-      const length=181*ease(f,OPEN-5,OPEN+21);
-      if(length>0)line([675-length,1580],[675+length,1580],C.gold,9,18);
-    }else{
-      label('90% 命中',X,283,81,C.ice);
-      tally(f);
-      label(f<SECOND?'你把90%当成了必中':'你更容易记住空枪',X,1644,75,C.white);
-    }
-  }else if(f<ROLL){
-    if(f<BURST){
-      label('每枪独立',X,282,94,C.white);
-      label('每枪打空的概率是10%',X,1498,94,C.white,900);
-    }else{
-      label('10% × 10% × 10%',X,268,104,C.gold,872);
-      label('连空三枪，只有0.1%',X,1498,107,C.white,901);
-    }
-  }else if(f<END){
-    label('90% 命中',X,273,101,C.ice);
-    label('但你一局打200枪',X,1498,116,C.white,899);
-  }else{
-    label('90%命中，为什么连空三枪？',X+13,264,87,C.white,916);
-    label('它迟早来找你',X,1498,136,C.white,874,C.blue);
-  }
+function intro(f,beat){
+ hero.visible=f<192;
+ const dive=S(f,101,149),fall=unit(f,148,192);
+ const b=slots[0];
+ hero.position.set(mix(2.53,b.x,dive),mix(3.12+.075*sin(f*.051),4.13,dive)-(4.13-b.y)*fall*fall,mix(0,b.z,dive));
+ hero.scale.setScalar(mix(1.09+.08*out(f,0,44)+beat*.043,D*.498,S(f,105,191)));
+ armillary.scale.setScalar(1-S(f,106,145));armillary.visible=f<145;
+ body.rotation.set(.12*cos(f*.035),.15+.24*sin(f*.032)+TAU*dive,-.16+.003*f);
+ dial.rotation.z=.003*f+.32*dive;
+ orbits.forEach((o,i)=>o.rotation.set(.89+i*.137+.07*sin(.036*f),.2*cos(.041*f+i),.012*f+i*2.1,'ZXY'));
 }
-await document.fonts.load(font(100),'90%命中，为什么连空三枪？');
-window.__trial=Object.freeze({fps:FPS,frameCount:FRAMES,beatFrames:Object.freeze(beats),
-  shotFrames:Object.freeze(shots),countFrames:Object.freeze(countFrames),tickFrames:Object.freeze(tickFrames),
-  burstFrame:BURST,finalHoldFrame:HOLD,musicInSec:149.6,musicOutSec:164.6});
-window.__seek=function(seconds){
-  if(!Number.isFinite(seconds))throw new TypeError('Expected a finite time in seconds');
-  const raw=Math.max(0,Math.min(HOLD,seconds*FPS));
-  const f=Math.abs(raw-Math.round(raw))<1e-8?Math.round(raw):raw;
-  ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;
-  ctx.fillStyle=C.night;ctx.fillRect(0,0,W,H);
-  optics(f,ease(f,FIRE-29,FIRE-6),ease(f,SECTOR,SECTOR+25));
-  copy(f);
-};
-window.__seek(0);
-})();
-</script>
-</body>
-</html>
+function display(id,alpha,x=0,y=0,s=1){
+ const el=$(id);el.style.opacity=clamp(alpha);
