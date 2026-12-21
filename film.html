@@ -1,419 +1,349 @@
 <!doctype html>
+<!--
+设计计划 / 三个弹孔
+夜底 #030916，枪蓝 #0B2950，电光 #138EFF，准星青 #59EAFF，冷白 #ECFAFF，脱靶金 #FFBC38。
+唯一字体得意黑。压满镜内的百分数是读数，斜体大字承担提问和弹痕，短句独占下沿。
+版式取自光学瞄具。弹匣、镜心、落点共用一条竖轴，环外刻度始终依附镜筒，最后每格代表一枪。
+独特原则：金只追踪没打中的部分。镜头沿弹孔推近十分之一扇区，唯一一次爆发留给三个十分之一相乘。
+默认选择自查：不用紫色渐变、玻璃卡片、胶囊、仪表盘拼贴、漂浮装饰。没有粒子或散落淡入，所有变化由瞄准、后坐、变焦驱动。
+-->
 <html lang="zh-CN">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>50%暴击，第一刀只有30% · 第 4 段</title>
+<title>90%命中，为什么连空三枪？</title>
 <style>
-@font-face{
-  font-family:SmileySans;
-  src:url('./SmileySans-Oblique.ttf') format('truetype');
-  font-style:oblique;
-  font-weight:400;
-}
-html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#040810}
-body{display:grid;place-items:center;font-family:SmileySans,sans-serif;font-style:oblique}
-canvas{display:block;width:min(100vw,56.25vh);height:min(100vh,177.7777778vw)}
+@font-face{font-family:Smiley;src:url('./SmileySans-Oblique.ttf') format('truetype');font-display:block}
+html,body{margin:0;height:100%;overflow:hidden;background:#030916}
+body{display:grid;place-items:center}
+canvas{display:block;width:min(100vw,56.25vh);height:auto}
 </style>
-<canvas width="1080" height="1920" aria-label="抽卡保底与暴击概率 · 15 秒片尾"></canvas>
+</head>
+<body>
+<canvas width="1080" height="1920" aria-label="90%命中，为什么连空三枪？每枪独立，指定三枪全空的概率是0.1%，一局200枪至少一次三连空的概率约为16.4%。"></canvas>
 <script>
+(async function () {
 'use strict';
-(async () => {
-const W=1080, H=1920, CX=540, CY=888, FPS=60, DURATION=15, TAU=Math.PI*2;
-const MUSIC_IN=134.6, MUSIC_OUT=149.6;
-const beatFrames=Array.from({length:7},(_,k)=>Math.round((.46+k*2.1276)*FPS));
-const [bendFrame,halfFrame,goldFrame,returnFrame,thudFrame,questionFrame,shimmerFrame]=beatFrames;
-const finalHoldFrame=DURATION*FPS-36, flashFrames=5;
-const countKeys=[[bendFrame+26,0],[halfFrame,45],[goldFrame-46,80],[goldFrame-30,85],
-                 [goldFrame-11,89],[goldFrame,90]];
-const countFrames=[countKeys[0][0]];
-for(let i=1;i<countKeys.length;i++){
-  const [start,a]=countKeys[i-1], [end,b]=countKeys[i];
-  for(let n=a+1;n<=b;n++)countFrames.push(start+Math.round((n-a)*(end-start)/(b-a)));
+const W=1080, H=1920, FPS=60, FRAMES=900, HOLD=828;
+const beats=Array.from({length:7},(_,k)=>Math.round((.46+2.1276*k)*FPS));
+const [OPEN,FIRE,SECOND,SECTOR,BURST,ROLL,END]=beats;
+const shots=[FIRE,SECOND,Math.round((SECOND+SECTOR)/2)];
+const countEnd=END-20;
+const ticks=[...Array.from({length:18},(_,i)=>10*(i+1)),188,194,198,200];
+// Linear feed for 160 rounds, then brake the counter over the final 40.
+function countAt(f){
+  const u=unit((f-ROLL)/(countEnd-ROLL));
+  return u<2/3 ? 240*u : 200-360*(1-u)**2;
 }
-const tickFrames=countFrames.filter((_,n)=>n>0&&n<90&&(n%5===0||n>=88));
+const countFrames=Array.from({length:201},(_,n)=>{
+  let f=ROLL;
+  while (f<countEnd && countAt(f)<n-1e-8) f++;
+  return f;
+});
+const tickFrames=ticks.map(n=>countFrames[n]);
+const C={night:'#030916',steel:'#0B2950',blue:'#138EFF',ice:'#59EAFF',white:'#ECFAFF',gold:'#FFBC38'};
 const ctx=document.querySelector('canvas').getContext('2d',{alpha:false});
-const font=size=>'oblique '+size*1.05+'px SmileySans, sans-serif';
-const clamp=x=>Math.min(1,Math.max(0,x));
+const TAU=Math.PI*2, UP=-Math.PI/2, X=W/2, Y=863;
+function unit(x){return Math.min(1,Math.max(0,x));}
 const mix=(a,b,u)=>a+(b-a)*u;
-const expo=x=>(1-2**(-6*clamp(x)))/.984375;
-const smooth=x=>{x=clamp(x);return x*x*(3-2*x)};
-const ease=x=>mix(smooth(x),x<.5?.5*(1-expo(1-2*x)):.5+.5*expo(2*x-1),.52);
-const bounce=(s,hz=4,decay=10)=>s<=0?0:Math.sin(TAU*hz*s)*Math.exp(-decay*s);
-const impact=(s,rate)=>s<0?0:Math.exp(-s*rate);
-const prep=(t,at)=>smooth((t-at+.15)/.15)*(1-expo((t-at)/.17));
-
-function ramp(g,stops){for(const [u,c] of stops)g.addColorStop(u,c);return g}
-const linear=(x,y,X,Y,stops)=>ramp(ctx.createLinearGradient(x,y,X,Y),stops);
-function tint(a,b,u){
-  const rgb=[16,8,0].map(s=>Math.round(mix((a>>s)&255,(b>>s)&255,u)));
-  return 'rgb('+rgb.join(',')+')';
+function ease(f,a,b){const u=unit((f-a)/(b-a));return u*u*u*(10+u*(6*u-15));}
+function kick(f,start,length){
+  const u=(f-start)/length;
+  return u<0||u>=1?0:Math.cos(8*u)*(1-u)**4;
 }
-function glow(x,y,w,h,rgb,alpha){
-  if(alpha<=0)return;
-  ctx.save();ctx.translate(x,y);ctx.scale(w,h);
-  ctx.fillStyle=ramp(ctx.createRadialGradient(0,0,0,0,0,1),[
-    [0,'rgba('+rgb+','+alpha+')'],[.46,'rgba('+rgb+','+alpha*.48+')'],[1,'rgba('+rgb+',0)']]);
-  ctx.fillRect(-1,-1,2,2);ctx.restore();
+const alpha=(c,a)=>c+Math.round(unit(a)*255).toString(16).padStart(2,'0');
+const polar=(r,a)=>[r*Math.cos(a),r*Math.sin(a)];
+function paint(stops,g){for(const [p,c] of stops)g.addColorStop(p,c);return g;}
+const vertical=(a,b,stops)=>paint(stops,ctx.createLinearGradient(0,a,0,b));
+function light(x,y,r,color,intensity){
+  ctx.fillStyle=paint([[0,alpha(color,intensity)],[.4,alpha(color,intensity*.44)],[1,alpha(color,0)]],ctx.createRadialGradient(x,y,0,x,y,r));
+  ctx.fillRect(x-r,y-r,r*2,r*2);
 }
-function stroke(path,paint,width,blur=0,light='transparent'){
-  if(width<=0)return;
-  ctx.save();ctx.lineWidth=width;ctx.strokeStyle=paint;ctx.lineJoin='round';
-  ctx.shadowBlur=blur;ctx.shadowColor=light;ctx.stroke(path);ctx.restore();
-}
-function fill(path,paint,blur=0,light='transparent'){
-  ctx.save();ctx.fillStyle=paint;ctx.shadowBlur=blur;ctx.shadowColor=light;
-  ctx.fill(path,'evenodd');ctx.restore();
-}
-function polygon(points,close=true){
-  const p=new Path2D();p.moveTo(...points[0]);
+function path(points,close=true){
+  const p=new Path2D(); p.moveTo(...points[0]);
   for(let i=1;i<points.length;i++)p.lineTo(...points[i]);
   if(close)p.closePath();return p;
 }
-function rule(x,y,X,Y,c,w){stroke(polygon([[x,y],[X,Y]],false),c,w)}
-const PALETTES=[
-  {top:0xe1e8ed,mid:0xb1c0cc,base:0x384b5e,edge:0xcdd9e3,deep:0x203748,glow:'196,223,245'},
-  {top:0xfff8d5,mid:0xffc05e,base:0xa85920,edge:0xffd88a,deep:0x794619,glow:'255,166,53'},
-  {top:0xffede0,mid:0xff6e58,base:0xa33632,edge:0xff9c83,deep:0x70282c,glow:'255,77,60'}
-];
-const paint=n=>'#'+n.toString(16).padStart(6,'0');
-function metal(top,bottom,side=1){
-  const p=PALETTES[side];
-  return linear(0,top,0,bottom,[[0,paint(p.top)],[.18,tint(p.top,p.mid,.6)],[.44,tint(p.top,p.mid,.36)],
-    [.51,paint(p.mid)],[.8,tint(p.mid,p.base,.3)],[1,tint(p.top,p.mid,.45)]]);
+function arc(r,a=0,b=TAU){const p=new Path2D();p.arc(0,0,r,a,b);return p;}
+function draw(p,color,width=0,blur=0,glow=color){
+  if(blur){ctx.shadowColor=glow;ctx.shadowBlur=blur;}
+  if(width){ctx.lineWidth=width;ctx.strokeStyle=color;ctx.stroke(p);}
+  else{ctx.fillStyle=color;ctx.fill(p);}
+  if(blur)ctx.shadowBlur=0;
 }
-function glint(x,r=84){
-  return linear(x-r,0,x+r,56,[[0,'#fff9e100'],[.48,'#fffbe6e3'],[1,'#fff3cb00']]);
+const line=(a,b,c,w=2,blur=0)=>draw(path([a,b],false),c,w,blur);
+const font=size=>size+'px Smiley';
+// Optical centres from the font's cap heights (digits 818/1000, Han ~960/1000).
+function label(s,x,y,size,color,max=920,halo=null){
+  ctx.save(); ctx.translate(x,y);ctx.font=font(size);ctx.textAlign='center';
+  const width=ctx.measureText(s).width;
+  ctx.scale(Math.min(1,max/width),1);
+  if(halo){ctx.shadowColor=halo;ctx.shadowBlur=size*.085;}
+  ctx.fillStyle=color;ctx.fillText(s,0,size*(/[一-龥]/.test(s)?.403:.37));ctx.restore();
 }
-function label(text,x,y,size,color,max=Infinity){
-  ctx.save();ctx.translate(x,y);ctx.font=font(size);ctx.textAlign='center';ctx.textBaseline='alphabetic';
-  ctx.scale(Math.min(1,max/ctx.measureText(text).width),1);ctx.fillStyle=color;ctx.fillText(text,0,0);ctx.restore();
+function readout(s,x,y,size,max,gold=false){
+  ctx.save();ctx.translate(x,y);
+  const base=gold?C.gold:C.ice;
+  const enamel=vertical(-size*.42,size*.43,[[0,C.white],[.32,gold?'#FFE6A4':C.white],[.86,base],[1,gold?C.gold:C.ice]]);
+  label(s,0,5,size,gold?alpha(C.gold,.36):C.blue,max);
+  label(s,0,0,size,enamel,max,alpha(gold?C.gold:C.blue,.52));ctx.restore();
 }
-function polished(text,x,y,size,side,max,beam=Infinity){
-  const p=PALETTES[side];
-  ctx.save();ctx.translate(x,y);ctx.font=font(size);ctx.textAlign='center';ctx.textBaseline='alphabetic';
-  const fit=Math.min(1,max/ctx.measureText(text).width);ctx.scale(fit,1);
-  ctx.shadowColor='rgba('+p.glow+',.48)';ctx.shadowBlur=28;
-  ctx.fillStyle=paint(p.deep);ctx.fillText(text,0,6);
-  ctx.shadowBlur=12;ctx.fillStyle=metal(-size*.78,size*.16,side);ctx.fillText(text,0,0);
-  if(Number.isFinite(beam)){ctx.shadowBlur=0;ctx.fillStyle=glint(beam,58);ctx.fillText(text,0,0)}
-  ctx.restore();
-}
-const SIDES=[-225,225], BASE=224, PLOT_HEIGHT=450, PLOT_WIDTH=399, SLOT=PLOT_WIDTH/13, BAR=23;
-const binX=(side,gap)=>SIDES[side]+(gap-7)*SLOT;
-const barHeight=count=>PLOT_HEIGHT*count/2500;
-function columnPaint(top,bottom,side){
-  const p=PALETTES[side];
-  return linear(0,top,0,bottom,[[0,paint(p.top)],[.14,paint(p.mid)],
-    [.65,tint(p.mid,p.base,.36)],[1,paint(p.base)]]);
-}
-const sideX=side=>SIDES[side];
-function chartGrid(){
-  for(let side=0;side<2;side++){
-    const x=sideX(side), half=PLOT_WIDTH/2, edge=side?'#e5a95763':'#96b1c66b';
-    label(side?'PRD 保底':'真随机',x,-306,58,side?'#ffe1a4':'#e3eef6');
-    for(let count=500;count<=2500;count+=500){
-      const y=BASE-barHeight(count);
-      rule(x-half,y,x+half,y,'#bac9d526',1.5);
-    }
-    rule(x-half,BASE,x+half,BASE,edge,2);
-    for(let gap=1;gap<=13;gap++){
-      const bx=binX(side,gap);
-      label(String(gap),bx,BASE+35,23,'#bcc9d7');
-    }
+// Machined bezel. The four jaws travel on the same axes as the crosshair.
+function bezel(f,r,lock,charge){
+  const top=UP+.26*(1-lock)+.014*Math.sin(f/45);
+  const metal=vertical(-r,r,[[0,C.ice],[.12,C.blue],[.44,C.steel],[.7,C.blue],[1,C.ice]]);
+  draw(arc(r+22),alpha(C.blue,.22),2);
+  draw(arc(r),C.night,34);draw(arc(r),metal,27,19,C.blue);
+  draw(arc(r),C.steel,22);draw(arc(r-6),C.night,7);
+  for(let i=0;i<4;i++){
+    const a=top+i*TAU/4;
+    draw(arc(r+4,a+.094,a+.48),C.ice,6,12,C.ice);
+    draw(arc(r+4,a+.51,a+1.44),alpha(C.blue,.77),5);
+    draw(arc(r-22,a+.21,a+1.36),alpha(C.ice,.43),1.8);
   }
-  label('间隔刀数（含暴击的那刀）',0,BASE+88,35,'#dae0e7');
-  label('次数',-424,-241,29,'#bbc9d5',84);
-  label('2500',424,-241,29,'#bbc9d5',84);
-}
-function column(x,y,h,side,hot){
-  const depth=7, hw=BAR/2, left=x-hw, right=x+hw, bottom=y+h;
-  const body=polygon([[left,y],[right,y],[right,bottom],[left,bottom]]);
-  const wall=polygon([[right,y],[right+depth,y+depth],[right+depth,bottom+depth],[right,bottom]]);
-  fill(wall,paint(PALETTES[side].deep));
-  fill(body,columnPaint(y,bottom,side),hot?19:6,hot?'rgba('+PALETTES[side].glow+',.6)':'#00000055');
-  rule(left,y,right,y,paint(PALETTES[side].edge),1.6);
-}
-function bracket(x,top,bottom,color){
-  const hw=14, cap=9;
-  stroke(polygon([[x-hw,top+cap],[x-hw,top],[x-hw+cap,top]],false),color,2);
-  stroke(polygon([[x+hw-cap,top],[x+hw,top],[x+hw,top+cap]],false),color,2);
-  stroke(polygon([[x-hw,bottom-cap],[x-hw,bottom],[x-hw+cap,bottom]],false),color,2);
-  stroke(polygon([[x+hw-cap,bottom],[x+hw,bottom],[x+hw,bottom-cap]],false),color,2);
-}
-// The two finished histograms from the preceding hold. Each bank closes
-// on its tallest bar before that bar bends into one half of the dial.
-const bins=[[0,2469,1275,601,322,151,82,46,19,9,5,0,2,1],[0,1449,2149,1252,124]];
-const R=352, Y=-48;
-function opening(f){
-  const fold=ease((f-8)/(bendFrame-8)), ink=1-smooth((f-6)/15);
-  if(ink>0){ctx.save();ctx.globalAlpha=ink;chartGrid();ctx.restore()}
-  for(let side=0;side<2;side++){
-    const peak=side+1, x=SIDES[side];
-    for(let g=1;g<bins[side].length;g++){
-      if(!bins[side][g])continue;
-      const hot=side?g===peak||g===4:g===13;
-      const h=barHeight(bins[side][g]), bx=binX(side,g);
-      ctx.save();ctx.globalAlpha=g===peak?1:1-fold;
-      column(mix(bx,x,fold),BASE-h,h,hot&&!side?2:side,hot);
-      ctx.restore();
-      if(hot&&ink>0){ctx.save();ctx.globalAlpha=ink;
-        bracket(bx,BASE-h-8,BASE+12,side?'#ffda91d4':'#ff8172');ctx.restore()}
-    }
+  const marks=new Path2D();
+  for(let j=0;j<120;j++){
+    if(j%30===0)continue;
+    const a=UP+j*TAU/120;
+    marks.moveTo(...polar(r+25,a));marks.lineTo(...polar(r+(j%5?34:48),a));
   }
-  if(ink<=0)return;
-  ctx.save();ctx.globalAlpha=ink;
-  const x=binX(0,13), y=BASE-130;
-  stroke(polygon([[x,BASE-18],[x,y],[x-15,y-15],[x-76,y-15]],false),'#ff8172',2);
-  label('13 刀',x-59,y-27,36,'#ffab99');
-  label('2 刀最多',binX(1,2)+62,BASE-barHeight(2149)-26,33,'#ffe5ab');
-  label('一万刀模拟',0,-617,70,'#f0e9db');
-  polished('10,000',0,-430,155,1,650);
-  label('每种规则的攻击次数',0,-368,34,'#d3dce6');
-  for(let i=0;i<2;i++){
-    label('最长间隔',SIDES[i],383,34,i?'#ffe0a2':'#ffb5a3');
-    polished(i?'4 刀':'13 刀',SIDES[i],500,131,i?1:2,370);
-  }
-  ctx.restore();
-}
-function circle(radius,portion=1){
-  const p=new Path2D();p.arc(0,0,radius,-Math.PI/2,TAU*portion-Math.PI/2);return p;
-}
-function face(){
-  fill(circle(R),linear(-160,-R,100,R,[[0,'#18384c'],[.10,'#153144'],[.46,'#0b2031'],[1,'#05101e']]),42,'#020810ba');
-}
-function enamel(){
-  return linear(-225,-R,245,R,[[0,'#337182'],[.46,'#124257'],[.78,'#286477'],[1,'#12374c']]);
-}
-function bend(u){
-  const width=mix(BAR,47,u);
-  if(u>.36){
-    ctx.save();ctx.translate(0,Y);const s=ease((u-.36)/.64);ctx.scale(s,s);face();ctx.restore();
-  }
-  for(let i=0;i<2;i++){
-    const dir=i?1:-1, h=barHeight(bins[i][i+1]);
-    const points=Array.from({length:97},(_,j)=>{
-      const v=j/96, a=Math.PI*v;
-      return [mix(SIDES[i],dir*R*Math.sin(a),u),mix(BASE-h+h*v,Y-R*Math.cos(a),u)];
-    });
-    const path=polygon(points,false);
-    ctx.save();ctx.translate(7*(1-u),7*(1-u));stroke(path,paint(PALETTES[i].deep),width);ctx.restore();
-    stroke(path,'#081623',width+10*u);
-    stroke(path,columnPaint(points[0][1],points.at(-1)[1],i),width,27, 'rgba('+PALETTES[i].glow+',.56)');
-    ctx.save();ctx.globalAlpha=smooth((u-.5)*2);stroke(path,enamel(),width,22,'#36b2d348');ctx.restore();
-    stroke(path,'#8aceda54',2*u);
+  draw(marks,alpha(C.ice,.6),2.4);
+  for(let i=0;i<4;i++){
+    const a=UP+i*TAU/4, pos=(d,x)=>[Math.cos(a)*d-Math.sin(a)*x,Math.sin(a)*d+Math.cos(a)*x];
+    const d=r-46+charge*24;
+    const jaw=path([pos(d,0),pos(d+32,-23),pos(r+51,-23),pos(r+60,-13),pos(r+60,13),pos(r+51,23),pos(d+32,23)]);
+    draw(jaw,C.night);draw(jaw,C.ice,3,9,C.blue);
+    draw(path([pos(d+9,0),pos(d+35,-16),pos(d+35,16)]),C.ice,0,16,C.ice);
+    line(pos(d+40,0),pos(r+47,0),C.white,6);
+    line(pos(r+70,0),pos(r+102,0),C.ice,3);
   }
 }
-function countAt(f){
-  if(f<countFrames[0])return 0;
-  const n=countFrames.findLastIndex(frame=>frame<=f);
-  if(n===90)return n;
-  const end=countFrames[n+1], span=Math.min(5,end-countFrames[n]);
-  return n+smooth(1-(end-f)/span);
-}
-function dial(portion,divisions,light){
-  const p=circle(R);
-  face();stroke(p,'#081623',57);stroke(p,enamel(),47,22,'#36b2d348');stroke(p,'#8aceda54',2);
-  stroke(circle(R-35),'#466776',2);
-  if(portion>0){
-    const arc=circle(R,portion);
-    stroke(arc,'#ffac3f',47,51,'#ff9e29dc');
-    stroke(arc,metal(-R,R),47,15,'#ffcc62ba');stroke(arc,'#fffbd277',3.4);
-    if(portion<1){
-      const a=TAU*portion, x=Math.sin(a), y=-Math.cos(a);
-      rule(x*(R-24),y*(R-24),x*(R+24),y*(R+24),'#fff5ca',5);
-      glow(x*R,y*R,68,68,'255,204,97',.55+light*.4);
-    }
-  }
-  for(let i=0;i<divisions;i++){
-    const a=TAU*i/divisions, x=Math.sin(a), y=-Math.cos(a);
-    const r=309, l=r-(i%10===0?33:i%5===0?24:12);
-    rule(x*l,y*l,x*r,y*r,i<portion*divisions?'#ffdb8f':i%5===0?'#8bc2c9':'#538496',i%5===0?4:2);
-  }
-}
-
-function reel(n,x,y,size,visible){
-  const digit=String(n%10), advance=size*.94;
-  ctx.save();ctx.translate(x,y);ctx.font=font(size);ctx.textAlign='center';ctx.textBaseline='alphabetic';
-  ctx.beginPath();ctx.rect(-size*.35,-size*.86,size*.70,size*.95);ctx.clip();
-  const dy=advance*visible;
-  for(let i=0;i<=Number(visible>0);i++){
-    const s=i?String((n+1)%10):digit, pos=i*advance-dy;
-    ctx.shadowColor='#794619';ctx.shadowBlur=20;ctx.fillStyle='#794619';ctx.fillText(s,0,pos+5);
-    ctx.shadowColor='#ffbe5f80';ctx.shadowBlur=13;ctx.fillStyle=metal(-size*.83,size*.13);ctx.fillText(s,0,pos);
-  }
-  ctx.restore();
-}
-const firstAt=bendFrame/FPS, goldAt=goldFrame/FPS, returnAt=returnFrame/FPS;
-const thudAt=thudFrame/FPS, questionAt=questionFrame/FPS, shimmerAt=shimmerFrame/FPS;
-function counter(value,t){
-  const gain=1-smooth((t-returnAt+.07)/.25);
-  if(gain<=0)return;
-  const gold=t-goldAt, bloom=expo(gold/.22);
-  const size=mix(224,85,bloom), baseline=mix(67,-115,bloom);
-  const n=Math.floor(value), step=value-n;
-  const w=size*.51, double=n>=10?1:n===9?step:0;
-  ctx.save();ctx.globalAlpha*=gain;
-  if(n>=10||double>0){
-    ctx.save();ctx.globalAlpha*=double;
-    reel(Math.floor(n/10),-w/2,baseline,size,n%10===9?step:0);
+function chamber(f){
+  // Three tapered rounds, with a rim and an extractor groove.
+  for(let i=0;i<3;i++){
+    ctx.save();ctx.translate((i-1)*57,0);
+    const spent=f>=shots[i];
+    const bullet=path([[-15,29],[-15,-9],[-10,-16],[-8,-33],[-3,-43],[3,-43],[8,-33],[10,-16],[15,-9],[15,29]]);
+    if(!spent)draw(bullet,vertical(-42,29,[[0,C.white],[.55,C.ice],[1,C.blue]]),0,15,C.blue);
+    draw(bullet,spent?C.gold:C.ice,3);
+    line([-17,37],[17,37],spent?C.gold:C.white,7);
+    line([-12,-10],[12,-10],spent?C.gold:C.night,3);
+    if(spent)line([-20,21],[20,-19],C.gold,6,10);
     ctx.restore();
   }
-  reel(n,w/2*double,baseline,size,step);
-  ctx.save();ctx.globalAlpha*=1-bloom;
-  label('大保底',0,-184-82*bloom,49,'#e9eced');
-  label('/ 90 抽',0,164,47,'#ffd894');
-  ctx.restore();
-  if(gold>=0){
-    const kick=bounce(gold,4.5,9), slide=expo(gold/.21), sweep=clamp((gold-.20)/.77);
-    ctx.globalAlpha*=.12+.88*slide;
-    polished('必出',0,108+123*(1-slide),190*(.83+.17*slide+.13*kick),1,450,
-      sweep>0&&sweep<1?mix(-250,250,sweep):Infinity);
+}
+function target(f,lock,fold){
+  const k=lock*(1-fold);if(k<=0)return;
+  ctx.save();ctx.scale(k,k);
+  draw(arc(212),vertical(-212,212,[[0,alpha(C.blue,.51)],[.48,alpha(C.blue,.09)],[1,alpha(C.blue,.36)]]));
+  draw(arc(212),C.ice,9,20,C.blue);
+  draw(arc(186),alpha(C.ice,.48),2);
+  draw(arc(141),alpha(C.ice,.75),15,13,C.blue);
+  draw(arc(77),C.ice,5,15,C.blue);
+  draw(arc(37),C.ice,0,28,C.ice);draw(arc(17),C.white);
+  // The sight returns to dead centre before each shot. Only the tracer deviates.
+  const recoil=shots.reduce((v,s)=>v+kick(f,s,25),0);
+  const drift=shots.reduce((v,s)=>v+ease(f,s+17,s+49)*(1-ease(f,s+49,s+61)),0);
+  ctx.translate(13*recoil+drift*12*Math.cos(f/18),-31*recoil+drift*9*Math.sin(f/16));
+  for(let i=0;i<4;i++){
+    const a=i*TAU/4;
+    line(polar(48,a),polar(337,a),C.night,9);
+    line(polar(48,a),polar(337,a),C.white,3);
+    line(polar(270,a),polar(347,a),C.ice,11,12);
+    for(let j=1;j<=5;j++){
+      const b=polar(76+24*j,a),v=polar(j===3?15:8,a+TAU/4);
+      line([b[0]-v[0],b[1]-v[1]],[b[0]+v[0],b[1]+v[1]],C.white,3);
+    }
   }
   ctx.restore();
 }
-function probability(t){
-  const u=ease((t-returnAt-.12)/.38);
-  if(u<=0)return;
-  const strike=expo((t-returnAt-.20)/.34);
-  const ready=ease((t-thudAt+.44)/.17);
-  ctx.save();ctx.globalAlpha=u;
-  polished('30%',0,66+24*(1-strike),188*(1+.077*bounce(t-returnAt-.24,4,9)),1,456);
-  label('第一刀',0,169,51,'#f5dec0');
-  const panel=ease((t-returnAt-.29)/.36)*(1-ready);
-  if(panel>0){
-    ctx.save();ctx.globalAlpha=panel;
-    label('面板暴击率 50%',0,477-26*panel,52,'#d4e6ed',620);
+function misses(f,fold){
+  if(fold>=1)return;
+  shots.forEach((start,i)=>{
+    const age=f-start;if(age< -6)return;
+    const angle=[-.65,-2.69,.97][i];
+    const a=mix(angle,UP+(i-1)*.21,fold);
+    const r=mix([255,271,254][i],312,fold);
+    const [x,y]=polar(r,a),v=polar(1,angle+(i===1?1:-1)*TAU/4);
+    const pos=(along,across)=>[x+along*v[0]-across*v[1],y+along*v[1]+across*v[0]];
+    // Tapered, tangent trajectory. Even the closest pass clears the 212px plate.
+    if(age<21){
+      const tail=-840*(1-ease(age,0,21)), head=-840*(1-ease(age,-6,0));
+      const w=12*(1-ease(age,1,21));
+      draw(path([pos(tail,0),pos(head,-w),pos(head,w)]),C.gold,0,23,C.gold);
+      line(pos(mix(tail,head,.28),0),pos(head,0),C.white,4);
+    }
+    if(age<0)return;
+    ctx.save();ctx.translate(x,y);
+    const size=(1+.20*kick(age,0,16))*(1-.51*fold);ctx.scale(size,size);
+    light(0,0,90,C.gold,.39);
+    draw(arc(30),C.night);draw(arc(30),C.gold,6,22,C.gold);
+    for(const sign of [-1,1])line([-13,-13*sign],[13,13*sign],C.gold,8,7);
+    ctx.restore();
+  });
+}
+function tally(f){
+  for(let i=0;i<3;i++){
+    const x=X+217*(i-1),y=1458,age=f-shots[i];
+    if(age>=0){
+      ctx.save();ctx.translate(x,y);const s=1+.36*kick(age,0,16);ctx.scale(s,s);
+      label('空',0,0,152,C.gold,157,C.gold);ctx.restore();
+    }else line([x-49,y+47],[x+49,y+47],alpha(C.ice,.57),7);
+    if(i<2)line([x+88,y+56],[x+129,y-56],C.ice,6);
+  }
+}
+// Keep the sector's angle at exactly 36 degrees during the macro shot.
+function probability(f,fold){
+  const macro=ease(f,SECTOR+26,SECTOR+70)*(1-ease(f,BURST-14,BURST));
+  const squeeze=ease(f,BURST-10,BURST);
+  const frac=mix(.1,.001,squeeze);
+  const scale=1+1.53*macro, width=65*fold;
+  ctx.save();ctx.clip(arc(370));ctx.translate(0,312*(scale-1)+61*macro);ctx.scale(scale,scale);
+  if(width>0){
+    const left=UP-Math.PI*frac,right=UP+Math.PI*frac;
+    draw(arc(312,right,left+TAU),C.blue,width,21,C.blue);
+    draw(arc(312,right,left+TAU),C.ice,width*.78);
+    draw(arc(312,right,left+TAU),C.white,2);
+    draw(arc(312,left,right),C.gold,width,27,C.gold);
+    draw(arc(312,left,right),C.white,2);
+    if(frac>.01)for(const a of [left,right])line(polar(277,a),polar(347,a),C.night,4);
+    for(let i=1;i<10;i++){
+      const a=right+(TAU-2*Math.PI*frac)*i/9;
+      line(polar(280,a),polar(343,a),alpha(C.night,.66*(1-squeeze)),3);
+    }
+  }
+  ctx.restore();
+  if(f>=SECTOR+16&&f<BURST){
+    readout('10%',0,0,243+58*macro,500,true);
+    label('空枪',0,157+16*macro,81,C.white);
+  }
+  if(f>=BURST){
+    const age=f-BURST,shock=1-ease(age,0,28);
+    if(shock>0){
+      light(0,0,720,C.gold,shock*.57);
+      draw(arc(182+580*(1-shock)),alpha(C.gold,shock),33*shock,39,C.gold);
+    }
+    // Minimum-size pointer locates the actual 1.96px arc without widening it.
+    draw(path([[-13,-263],[0,-280],[13,-263]]),C.gold,0,10,C.gold);
+    readout('0.1%',0,0,262*(1+.22*kick(age,0,29)),510,true);
+  }
+}
+function counter(f){
+  const n=countAt(f), k=Math.floor(n+1e-8);
+  // Cut the probability ring into 200 ticks and fuse them again at the last lock.
+  const fuse=ease(f,END-17,END), split=ease(f,ROLL-14,ROLL);
+  if(fuse>0)draw(arc(313),C.ice,62*fuse,16,C.blue);
+  const empty=new Path2D(),full=new Path2D();
+  for(let i=0;i<200;i++){
+    const p=i<k?full:empty,a=UP+i*TAU/200;
+    p.moveTo(...polar(mix(i%10===0?269:287,282,fuse),a));p.lineTo(...polar(344,a));
+  }
+  if(k<200&&split>0)draw(empty,C.steel,6*split);
+  if(k>0&&fuse<1)draw(full,C.ice,6,11,C.blue);
+  if(f<ROLL)return;
+  if(f<END){
+    const w=106, h=209;
+    ctx.save();ctx.beginPath();ctx.rect(-195,-147,390,235);ctx.clip();
+    for(let j=0;j<3;j++){
+      const divisor=10**j, digit=Math.floor(k/divisor)%10;
+      // Move the next cylinder only at carry, including the final 199 to 200.
+      const travel=unit(n-(Math.floor(k/divisor)+1)*divisor+1);
+      for(let row=0;row<=(travel>0?1:0);row++){
+        label(String((digit+row)%10),w*(1-j),-32+(row-travel)*h,217,C.white,w,C.blue);
+      }
+    }
+    ctx.restore();label('枪',0,155,91,C.ice);
+  }else{
+    const u=ease(f,END,END+23);
+    // Surviving sequences end with zero, one or two misses respectively.
+    let a=1,b=0,c=0;
+    for(let i=0;i<200;i++) [a,b,c]=[.9*(a+b+c),.1*a,.1*b];
+    const part=1-a-b-c;
+    draw(arc(313,UP,UP+TAU*part),C.gold,62,18,C.gold);
+    draw(arc(313,UP,UP+TAU*part),C.white,3);
+    readout('16.4%',0,0,219+9*u,510,true);
+    label('一局 200 枪',0,-153,54,C.white);
+    label('至少一次三连空',0,149,55,C.white);
+  }
+}
+function optics(f,lock,fold){
+  const pressure=ease(f,0,OPEN-5),reveal=ease(f,OPEN-6,OPEN+9);
+  const kickback=shots.reduce((v,s)=>v+kick(f,s,24),0);
+  const jolt=kick(f,BURST,31);
+  const r=352-18*pressure+78*reveal+14*kick(f,OPEN,29)+9*kickback+21*jolt;
+  ctx.save();ctx.translate(X+7*kickback,Y-12*kickback);
+  // Optical coatings and long engraved alignment marks behind the moving barrel.
+  light(0,0,820,C.blue,.24);
+  for(const radius of [491,505,572,690,716])draw(arc(radius),alpha(C.blue,.19),2);
+  for(let i=0;i<4;i++){
+    const a=TAU*(i+.5)/4;
+    line(polar(439,a),polar(720,a),alpha(C.blue,.24),2);
+    line(polar(503,a),polar(537,a),C.blue,5);
+  }
+  const lens=paint([[0,C.night],[.58,C.night],[.9,C.steel],[1,C.blue]],ctx.createRadialGradient(0,0,0,0,0,r));
+  draw(arc(r),lens,0,52,C.blue);
+  bezel(f,r,lock,kickback);
+  target(f,lock,fold);
+  if(lock<1){
+    ctx.save();const open=1-lock;
+    if(lock>0){
+      const iris=arc(385*open);
+      ctx.clip(iris);draw(iris,C.night);draw(iris,C.ice,6,12,C.blue);
+    }
+    ctx.scale(open,open);
+    readout('90%',0,-54,290+84*reveal+19*kick(f,OPEN,24),478+145*reveal);
+    label('命中',0,136+29*reveal,99,C.white,280,C.blue);
+    for(const sign of [-1,1])line([sign*112,136+29*reveal],[sign*(166+36*reveal),136+29*reveal],C.ice,4,11);
     ctx.restore();
   }
+  if(f>=SECTOR&&f<ROLL)probability(f,fold);
+  misses(f,fold);
+  if(f>=ROLL-14)counter(f);
   ctx.restore();
 }
-function guaranteeShock(t){
-  const age=t-goldAt;
-  if(age<0||age>=.64)return;
-  const u=expo(age/.64);
-  ctx.save();ctx.globalAlpha=.8*(1-smooth(age/.64));
-  stroke(circle(mix(R+23,R+202,u)),metal(-485,485),mix(21,2,u),47,'#ffc75e');
-  ctx.restore();
-}
-function camera(t){
-  let dx=0,dy=0,pulse=0;
-  const amps=[.70,.38,1.70,.58,1.27,.50];
-  const poster=ease((t-questionAt)/1.07), end=smooth((t-questionAt-.12)/(finalHoldFrame/FPS-questionAt-.12));
-  for(let i=0;i<amps.length;i++){
-    const age=t-beatFrames[i]/FPS, kick=amps[i]*impact(age,11);
-    if(age>1.15)continue;
-    pulse+=kick;dx+=kick*8*Math.sin(89*age);dy+=kick*12*Math.sin(107*age);
+function copy(f){
+  if(f<SECTOR){
+    ctx.save();ctx.translate(X,264-77*ease(f,FIRE-29,FIRE-6));chamber(f);ctx.restore();
+    if(f<FIRE){
+      label('为什么连空三枪？',X+14,1480,142,C.white,914,C.blue);
+      const length=181*ease(f,OPEN-5,OPEN+21);
+      if(length>0)line([675-length,1580],[675+length,1580],C.gold,9,18);
+    }else{
+      label('90% 命中',X,283,81,C.ice);
+      tally(f);
+      label(f<SECOND?'你把90%当成了必中':'你更容易记住空枪',X,1644,75,C.white);
+    }
+  }else if(f<ROLL){
+    if(f<BURST){
+      label('每枪独立',X,282,94,C.white);
+      label('每枪打空的概率是10%',X,1498,94,C.white,900);
+    }else{
+      label('10% × 10% × 10%',X,268,104,C.gold,872);
+      label('连空三枪，只有0.1%',X,1498,107,C.white,901);
+    }
+  }else if(f<END){
+    label('90% 命中',X,273,101,C.ice);
+    label('但你一局打200枪',X,1498,116,C.white,899);
+  }else{
+    label('90%命中，为什么连空三枪？',X+13,264,87,C.white,916);
+    label('它迟早来找你',X,1498,136,C.white,874,C.blue);
   }
-  const wind=beatFrames.slice(0,6).reduce((s,f)=>s+prep(t,f/FPS),0);
-  const base=mix(1.075,1.00,smooth((t-.15)/1.17))+.06*smooth((t-1.32)/8);
-  return {dx,dy,pulse,zoom:mix(base,1.025+.055*end,poster)*(1+.066*pulse-.045*wind)};
 }
-function backdrop(t,pulse){
-  ctx.fillStyle=ramp(ctx.createRadialGradient(480,805,30,CX,CY,1110),[
-    [0,'#132d42'],[.42,'#0b1d30'],[.79,'#060e1a'],[1,'#030710']]);
-  ctx.fillRect(0,0,W,H);
-  const chart=1-ease((t-firstAt)/.75), gold=impact(t-goldAt,4.8);
-  const lift=ease((t-thudAt+.16)/.56), poster=ease((t-questionAt)/.89);
-  glow(357,794,608,854,'24,122,152',.07425);
-  glow(mix(540,768,chart),mix(CY,572,lift),mix(850,560,chart),838,'237,136,43',
-    mix(.188,.15,chart)+.032*pulse+.04*poster);
-  glow(CX,CY+180-315*lift,584,191,'255,167,65',.062+.050*pulse);
-  glow(CX,770,775,875,'255,163,44',.67*gold);
-  glow(CX,1180,625,330,'255,162,59',.19*impact(t-thudAt,5.2));
-}
-const copy={count:'抽卡大保底，也是这个道理', experience:'概率没变，体验变了',
-  conclusion:['游戏不怕你非，','怕你退游'], question:'你抽卡吃过几次大保底？',
-  poster:['50%暴击，','第一刀只有30%']};
-function subtitle(t){
-  const age=t-questionAt, f=t*FPS;
-  if(t>=thudAt&&age<0)return;
-  const y=1639;
-  const caption=f<11?'PRD 最长只有 4 刀':t<goldAt?copy.count:age<0?copy.experience:copy.question;
-  const enter=f<11?1:age>=0?expo(age/.24):t>=goldAt?expo((t-goldAt)/.25):expo((f-11)/15);
-  ctx.save();ctx.globalAlpha=.66+.34*enter;
-  const sw=46+(age>=0?48*enter:0);
-  rule(CX-sw,y-118,CX+sw,y-118,'#e5ad68a8',2);
-  ctx.translate(CX,y+17*(1-enter));
-  const spring=age>=0?bounce(age,4.7,11):0;
-  ctx.scale(1+.057*spring,1-.075*spring);
-  label(caption,0,0,age>=0?73:67,age>=0?'#ffe3aa':f<11?'#ffdd97':'#f6efe0',905);
-  ctx.restore();
-}
-function conclusion(t){
-  const age=t-thudAt, out=expo((t-questionAt)/.24);
-  if(age<-.15||out>=1)return;
-  const drop=clamp((age+.15)/.15)**3, thump=impact(age,14), spring=bounce(age,4.2,9);
-  const sweep=clamp((age-.07)/.63), beam=sweep>0&&sweep<1?mix(-490,490,sweep):Infinity;
-  ctx.save();ctx.globalAlpha=drop*(1-out);
-  ctx.beginPath();ctx.rect(-490,-32,980,587);ctx.clip();
-  ctx.translate(0,-236*(1-drop)+17*thump-16*spring+94*out);
-  ctx.scale(1+.043*thump+.02*spring,1-.096*thump+.045*spring);
-  polished(copy.conclusion[0],0,141,107,0,780,beam);
-  polished(copy.conclusion[1],0,367,194,1,793,beam-72);
-  ctx.restore();
-}
-function poster(t){
-  const age=t-questionAt, enter=expo((age-.09)/.54);
-  if(enter<=0)return;
-  const sweep=clamp((t-shimmerAt+.02)/.78), beam=sweep>0&&sweep<1?mix(-515,515,sweep):Infinity;
-  ctx.save();ctx.globalAlpha=enter;ctx.translate(0,74*(1-enter));
-  polished(copy.poster[0],0,201,113,0,788,beam);
-  polished(copy.poster[1],0,416,145,1,828,beam);
-  const half=407*ease((age-.39)/.65), y=469;
-  if(half>0){
-    const line=polygon([[-half,y],[half,y]],false);
-    stroke(line,linear(-half,y,half,y,[[0,'#8e5327'],[.5,'#ffe4a1'],[1,'#8e5327']]),4,13,'#ff9e2c');
-    if(Number.isFinite(beam))stroke(line,glint(beam,128),5,19,'#ffe4a1');
-  }
-  ctx.restore();
-}
-await document.fonts.load(font(100),'0123456789%,. 一万刀模拟真随机每种规则的攻击次数间隔含那最长保底抽卡也是这个道理概率没变体验了必出游戏不怕你非退游吃过几次第一只有暴击面板');
-window.__trial=Object.freeze({fps:FPS,frameCount:DURATION*FPS,beatFrames:Object.freeze(beatFrames),bendFrame,
-  countFrames:Object.freeze(countFrames),tickFrames:Object.freeze(tickFrames),goldFrame,returnFrame,thudFrame,
-  questionFrame,shimmerFrame,finalHoldFrame,flashFrames,musicInSec:MUSIC_IN,musicOutSec:MUSIC_OUT});
+await document.fonts.load(font(100),'90%命中，为什么连空三枪？');
+window.__trial=Object.freeze({fps:FPS,frameCount:FRAMES,beatFrames:Object.freeze(beats),
+  shotFrames:Object.freeze(shots),countFrames:Object.freeze(countFrames),tickFrames:Object.freeze(tickFrames),
+  burstFrame:BURST,finalHoldFrame:HOLD,musicInSec:149.6,musicOutSec:164.6});
 window.__seek=function(seconds){
-  if(!Number.isFinite(seconds))throw new TypeError('Expected seconds as a finite number');
-  const t=Math.min(finalHoldFrame/FPS,Math.max(0,seconds));
-  // Correct floating-point rounding at a frame boundary without quantizing subframe seeks.
-  const raw=t*FPS, f=Math.abs(raw-Math.round(raw))<1e-8?Math.round(raw):raw;
-  const {dx,dy,pulse,zoom}=camera(t);
-  ctx.setTransform(1,0,0,1,0,0);
-  ctx.globalAlpha=1;
-  backdrop(t,pulse);
-  ctx.save();ctx.translate(CX+dx,CY+dy);ctx.scale(zoom,zoom);
-  const bent=ease((f-bendFrame)/(countFrames[0]-bendFrame));
-  if(f<=bendFrame)opening(f);
-  else if(bent<1){
-    bend(bent);
-    const unfold=smooth((bent-.61)/.39);
-    if(unfold>0){
-      ctx.save();ctx.translate(0,Y);ctx.globalAlpha=unfold;
-      ctx.scale(.6+.4*unfold,.6+.4*unfold);counter(0,t);ctx.restore();
-    }
-  }
-  else{
-    const reform=ease((t-returnAt)/.65);
-    const lift=ease((t-thudAt+.35)/.40), final=ease((t-questionAt)/.90);
-    const gold=impact(t-goldAt,8), half=impact(t-halfFrame/FPS,13);
-    const squash=prep(t,goldAt), landing=bounce(t-thudAt,3.5,12);
-    const y=mix(mix(Y,-359,lift),-251,final)+11*squash+16*landing;
-    const radius=mix(mix(1,.61,lift),.755,final)*(1+.057*gold+.029*half);
-    ctx.save();ctx.translate(0,y);ctx.scale(radius*(1+.037*squash),radius*(1-.057*squash));
-    const n=countAt(f), progress=mix(n/90,.302,reform);
-    const shimmer=t-shimmerAt;
-    dial(progress,reform>=.5?100:90,Math.max(gold,half,impact(shimmer,7)));
-    counter(n,t);probability(t);guaranteeShock(t);
-    ctx.restore();
-  }
-  conclusion(t);poster(t);
-  ctx.restore();
-  subtitle(t);
-  if(f>=goldFrame&&f<goldFrame+flashFrames){
-    ctx.save();ctx.fillStyle='#fff9e8';ctx.globalAlpha=.82*(1-smooth((f-goldFrame)/flashFrames));
-    ctx.fillRect(0,0,W,H);ctx.restore();
-  }
+  if(!Number.isFinite(seconds))throw new TypeError('Expected a finite time in seconds');
+  const raw=Math.max(0,Math.min(HOLD,seconds*FPS));
+  const f=Math.abs(raw-Math.round(raw))<1e-8?Math.round(raw):raw;
+  ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;
+  ctx.fillStyle=C.night;ctx.fillRect(0,0,W,H);
+  optics(f,ease(f,FIRE-29,FIRE-6),ease(f,SECTOR,SECTOR+25));
+  copy(f);
 };
 window.__seek(0);
 })();
 </script>
+</body>
 </html>
